@@ -24,6 +24,10 @@ worker and the API (port 5080).
 | `worker` | | The crawl, parse, index and job completion loops |
 | `chrome` | | Only with the profile `js` (see [JavaScript rendering](#javascript-rendering)) |
 
+Every long-running service has a health check, a memory reservation and a memory limit (`deploy.resources` in `compose.yaml`).
+The API and worker check `/health/ready`, Chrome checks `/json/version`; `migrations` has no check because it exits when done.
+A service that goes over its limit is killed and restarted by `restart: unless-stopped`; raise the limit in `compose.yaml` for heavy crawls.
+
 Scripts and agents send the key in the header `X-Api-Key`. Start a crawl with `POST /api/v1/crawls`, poll
 `GET /api/v1/crawls/{token}` and read the cleaned Markdown from `GET /api/v1/crawls/{token}/content`; the same three operations
 are MCP tools at `/mcp` (see [the API contract](api-contract.md)). The [search MCP server](../src/SamoBot.Mcp/README.md) does not call
