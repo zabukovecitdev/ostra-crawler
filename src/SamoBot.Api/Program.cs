@@ -4,6 +4,7 @@ using SamoBot.Api.Authentication;
 using SamoBot.Api.Contracts;
 using SamoBot.Api.Hosting;
 using SamoBot.Api.Hubs;
+using SamoBot.Api.Mcp;
 using SamoBot.Adapters;
 using SamoBot.Adapters.Http;
 using SamoBot.Core;
@@ -45,6 +46,7 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+builder.Services.AddSamoBotCrawlTools();
 builder.Services.AddSignalR();
 builder.Services.AddHostedService<CrawlEventListener>();
 
@@ -80,6 +82,7 @@ app.UseSamoBotRateLimiting();
 app.UseSamoBotAuthorization();
 
 app.MapControllers();
+app.MapSamoBotMcp();
 app.MapHub<CrawlJobHub>("/hubs/crawl-job");
 app.MapSamoBotHealth();
 

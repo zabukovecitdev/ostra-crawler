@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Time.Testing;
 using SamoBot.Api.Contracts;
 using SamoBot.Api.Controllers;
+using SamoBot.Api.Crawls;
 using SamoBot.Core.Domain;
 using SamoBot.Core.Jobs;
 using SamoBot.Tests.Fakes;
@@ -24,7 +25,7 @@ public class CrawlsControllerTests
     {
         var limits = new CrawlLimits { MaxUrlsPerJob = 777 };
         var service = new CrawlJobService(_jobs, _frontier, new FakeEventPublisher(), new FakeTimeProvider(TestData.Now), limits);
-        _controller = new CrawlsController(service, _jobs, TestPresets.Fresh(), limits);
+        _controller = new CrawlsController(new CrawlStarter(service, TestPresets.Fresh(), limits));
         Wire(_controller);
     }
 
