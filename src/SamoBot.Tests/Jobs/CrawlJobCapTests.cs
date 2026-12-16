@@ -20,11 +20,11 @@ public class CrawlJobCapTests
     {
         var service = Service();
         var conversation = Guid.NewGuid();
-        var first = await service.CreateAndStart(NewCrawlJob.Custom("agent-a", ["https://a.example/one"], 2, 100, false), CrawlKey.For(conversation, "https://a.example/one"), default);
+        var first = await service.CreateAndStart(TestJobs.Custom("agent-a", ["https://a.example/one"], 2, 100, false), CrawlKey.For(conversation, "https://a.example/one"), default);
 
-        var second = await service.CreateAndStart(NewCrawlJob.Custom("agent-a", ["https://a.example/two"], 2, 100, false), CrawlKey.For(conversation, "https://a.example/two"), default);
-        var replay = await service.CreateAndStart(NewCrawlJob.Custom("agent-a", ["https://a.example/one"], 2, 100, false), CrawlKey.For(conversation, "https://a.example/one"), default);
-        var other = await service.CreateAndStart(NewCrawlJob.Custom("agent-b", ["https://a.example/two"], 2, 100, false), CrawlKey.For(conversation, "https://a.example/two"), default);
+        var second = await service.CreateAndStart(TestJobs.Custom("agent-a", ["https://a.example/two"], 2, 100, false), CrawlKey.For(conversation, "https://a.example/two"), default);
+        var replay = await service.CreateAndStart(TestJobs.Custom("agent-a", ["https://a.example/one"], 2, 100, false), CrawlKey.For(conversation, "https://a.example/one"), default);
+        var other = await service.CreateAndStart(TestJobs.Custom("agent-b", ["https://a.example/two"], 2, 100, false), CrawlKey.For(conversation, "https://a.example/two"), default);
 
         second.Errors.Should().ContainSingle(error => error is TooManyRequestsError);
         replay.Value.Token.Should().Be(first.Value.Token);

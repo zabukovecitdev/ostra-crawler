@@ -3,7 +3,7 @@
 # its cleaned Markdown through the content endpoint, and the MCP endpoint.
 #   DASHBOARD_API_KEY=... scripts/smoke-test.sh
 # SMOKE_URL (default https://example.com/) is the page to crawl; SMOKE_QUERY a word it contains. SMOKE_SPIDER_URL (default
-# an IANA page) is a page with several links for the spider limit check. Nothing here depends on what a third-party site
+# an IANA page) is a site to check the link limit on. Nothing here depends on what a third-party site
 # serves beyond that: whether a sitemap exists is not asserted, and the cross-host behaviour is covered by the tests.
 set -euo pipefail
 
@@ -42,13 +42,6 @@ new_conversation() { cat /proc/sys/kernel/random/uuid; }
 start_crawl() { post /api/v1/crawls "$1" | jq -r .token; }
 crawl_status() { api "/api/v1/crawls/$1"; }
 crawl_done() { crawl_status "$1" | tee /dev/stderr | jq -e '.done == true' > /dev/null; }
-job_status() { api "/api/v1/crawl-jobs/$1/progress" | jq -r .status; }
-job_completed() {
-    local current
-    current=$(job_status "$1")
-    echo "job $1 is $current" >&2
-    [ "$current" = "Completed" ]
-}
 expect_status() {
     local expected="$1" description="$2" path="$3" body="${4:-}" out code
     out=$(curl -s -w '\n%{http_code}' -H "X-Api-Key: $KEY" -H 'Content-Type: application/json' ${body:+-d "$body"} "$API$path")
@@ -59,21 +52,15 @@ expect_status() {
 echo "API"
 wait_for "API is ready (/health/ready)" 180 curl -sS --fail-with-body "$API/health/ready"
 curl -sS --fail-with-body "$API/health/live" > /dev/null && pass "API is live (/health/live)" || fail "API /health/live failed"
-wait_for "API answers with the API key" 60 api /api/v1/crawl-jobs
-code=$(curl -s -o /dev/null -w '%{http_code}' "$API/api/v1/crawl-jobs")
+missing=$(new_conversation)
+expect_status 404 "API answers with the API key" "/api/v1/crawls/$missing"
+code=$(curl -s -o /dev/null -w '%{http_code}' "$API/api/v1/crawls/$missing")
 [ "$code" = 401 ] && pass "API refuses a call without a key (401)" || fail "API without a key answered $code, expected 401"
 
-echo "Crawl $URL"
-job=$(post /api/v1/crawl-jobs "{\"seedUrls\":[\"$URL\"],\"maxDepth\":0,\"maxUrls\":1,\"startImmediately\":true}" | jq -r .id)
-[ -n "$job" ] && [ "$job" != null ] && pass "crawl job $job created and started" || fail "crawl job not created"
-wait_for "job $job completes" 300 job_completed "$job"
-crawled=$(api "/api/v1/crawl-jobs/$job/progress" | jq .crawled)
-[ "$crawled" -ge 1 ] && pass "job $job crawled $crawled page(s)" || fail "job $job completed with 0 pages crawled"
+echo "Crawl scopes"
+expect_status 400 "a link limit on a page is refused" /api/v1/crawls "{\"conversationId\":\"$(new_conversation)\",\"scope\":\"page\",\"url\":\"$URL\",\"linkLimit\":5}"
 
-echo "Crawl modes"
-expect_status 400 "a locked setting is refused" /api/v1/crawls "{\"conversationId\":\"$(new_conversation)\",\"mode\":\"page\",\"url\":\"$URL\",\"linkLimit\":5}"
-
-token=$(start_crawl "{\"conversationId\":\"$(new_conversation)\",\"mode\":\"page\",\"url\":\"$URL\"}")
+token=$(start_crawl "{\"conversationId\":\"$(new_conversation)\",\"scope\":\"page\",\"url\":\"$URL\"}")
 [ -n "$token" ] && [ "$token" != null ] && pass "single page crawl $token started" || fail "single page crawl not started"
 wait_for "single page crawl completes" 300 crawl_done "$token"
 [ "$(crawl_status "$token" | jq -r .status)" = completed ] && pass "single page crawl completed" || fail "single page crawl did not complete: $(crawl_status "$token")"
@@ -81,17 +68,17 @@ content=$(api "/api/v1/crawls/$token/content")
 jq -e '.items | length >= 1' > /dev/null <<< "$content" || fail "single page crawl has no content: $content"
 jq -r '.items[0].markdown' <<< "$content" | grep -qi "$QUERY" && pass "single page content is Markdown containing \"$QUERY\"" || fail "single page Markdown lacks \"$QUERY\": $content"
 
-token=$(start_crawl "{\"conversationId\":\"$(new_conversation)\",\"mode\":\"site\",\"url\":\"$URL\"}")
+token=$(start_crawl "{\"conversationId\":\"$(new_conversation)\",\"scope\":\"site\",\"url\":\"$URL\"}")
 [ -n "$token" ] && [ "$token" != null ] && pass "whole site crawl $token started" || fail "whole site crawl not started"
 wait_for "whole site crawl completes" 300 crawl_done "$token"
 [ "$(crawl_status "$token" | jq -r .status)" = completed ] && pass "whole site crawl completed" || fail "whole site crawl did not complete: $(crawl_status "$token")"
 crawl_status "$token" | jq -e '.sitemap != null' > /dev/null && pass "whole site crawl was seeded from its sitemaps" || fail "whole site crawl has no sitemap state: $(crawl_status "$token")"
 
-token=$(start_crawl "{\"conversationId\":\"$(new_conversation)\",\"mode\":\"spider\",\"url\":\"$SPIDER_URL\",\"linkLimit\":3,\"maxDepth\":1}")
-[ -n "$token" ] && [ "$token" != null ] && pass "spider crawl $token started" || fail "spider crawl not started"
-wait_for "spider crawl completes" 300 crawl_done "$token"
-[ "$(crawl_status "$token" | jq -r .status)" = completed ] && pass "spider crawl completed" || fail "spider crawl did not complete: $(crawl_status "$token")"
-crawl_status "$token" | jq -e '.counts.discovered <= 3' > /dev/null && pass "spider crawl stopped at its link limit" || fail "spider crawl passed its limit of 3: $(crawl_status "$token")"
+token=$(start_crawl "{\"conversationId\":\"$(new_conversation)\",\"scope\":\"site\",\"url\":\"$SPIDER_URL\",\"linkLimit\":3}")
+[ -n "$token" ] && [ "$token" != null ] && pass "limited site crawl $token started" || fail "limited site crawl not started"
+wait_for "limited site crawl completes" 300 crawl_done "$token"
+[ "$(crawl_status "$token" | jq -r .status)" = completed ] && pass "limited site crawl completed" || fail "limited site crawl did not complete: $(crawl_status "$token")"
+crawl_status "$token" | jq -e '.counts.discovered <= 3' > /dev/null && pass "limited site crawl stopped at its link limit" || fail "limited site crawl passed its limit of 3: $(crawl_status "$token")"
 
 echo "MCP"
 tools=$(curl -sS --fail-with-body -H "X-Api-Key: $KEY" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \

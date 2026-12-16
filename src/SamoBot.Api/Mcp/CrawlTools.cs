@@ -33,17 +33,17 @@ public sealed class CrawlTools(
     public async Task<CrawlStarted> StartCrawl(
         [Description("The absolute http or https URL to crawl")] string url,
         [Description("A UUID that your client generates once per conversation; it makes retries safe")] Guid conversationId,
-        [Description("The crawl mode: page (this page only), site or spider")] string mode = "page",
+        [Description("The scope: page (this page only) or site (the whole site, from its sitemap)")] string scope = "page",
         [Description("Render the page with a browser, for pages that need JavaScript")] bool renderJs = false,
-        [Description("Optional limit of pages, where the mode allows it")] int? linkLimit = null,
+        [Description("Optional limit of pages, site scope only")] int? linkLimit = null,
         CancellationToken cancellationToken = default)
     {
         var request = new CreateCrawlRequest
         {
             ConversationId = conversationId,
-            Mode = mode,
+            Scope = scope,
             Url = url,
-            UseJsRendering = renderJs,
+            RenderJs = renderJs,
             LinkLimit = linkLimit
         };
         var owner = http.HttpContext?.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;

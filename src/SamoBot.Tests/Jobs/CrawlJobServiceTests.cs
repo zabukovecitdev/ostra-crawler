@@ -18,7 +18,7 @@ public class CrawlJobServiceTests
         _service = new CrawlJobService(_jobs, _frontier, _events, new FakeTimeProvider(TestData.Now), new CrawlLimits { MaxUrlsPerJob = 1000 });
     }
 
-    private static NewCrawlJob Request(params string[] seeds) => NewCrawlJob.Custom(null, seeds, 2, 100, false);
+    private static NewCrawlJob Request(params string[] seeds) => TestJobs.Custom(null, seeds, 2, 100, false);
 
     private CrawlJob AddJob(CrawlJobStatus status = CrawlJobStatus.Pending)
     {
@@ -51,7 +51,7 @@ public class CrawlJobServiceTests
     [Fact]
     public async Task CreateLimitsAJobWithoutAUrlLimitToTheServerLimit()
     {
-        var result = await _service.Create(NewCrawlJob.Custom(null, ["https://a.example/"], null, null, false), default);
+        var result = await _service.Create(TestJobs.Custom(null, ["https://a.example/"], null, null, false), default);
 
         result.Value.Settings.MaxUrls.Should().Be(1000);
     }
@@ -59,7 +59,7 @@ public class CrawlJobServiceTests
     [Fact]
     public async Task CreateKeepsTheUrlLimitOfAJobThatIsUnderTheServerLimit()
     {
-        var result = await _service.Create(NewCrawlJob.Custom(null, ["https://a.example/"], null, 500, false), default);
+        var result = await _service.Create(TestJobs.Custom(null, ["https://a.example/"], null, 500, false), default);
 
         result.Value.Settings.MaxUrls.Should().Be(500);
     }
@@ -67,7 +67,7 @@ public class CrawlJobServiceTests
     [Fact]
     public async Task CreateCapsTheUrlLimitOfAJobAtTheServerLimit()
     {
-        var result = await _service.Create(NewCrawlJob.Custom(null, ["https://a.example/"], null, 5000, false), default);
+        var result = await _service.Create(TestJobs.Custom(null, ["https://a.example/"], null, 5000, false), default);
 
         result.Value.Settings.MaxUrls.Should().Be(1000);
     }
@@ -363,7 +363,7 @@ public class CrawlJobServiceTests
         var key = CrawlKey.For(Guid.NewGuid(), "https://a.example/start");
         await _service.CreateAndStart(Request("https://a.example/start"), key, default);
 
-        var replay = await _service.CreateAndStart(NewCrawlJob.Custom(null, ["https://a.example/start"], 5, 100, false), key, default);
+        var replay = await _service.CreateAndStart(TestJobs.Custom(null, ["https://a.example/start"], 5, 100, false), key, default);
 
         replay.Errors.Should().ContainSingle(error => error is CrawlConflictError);
     }

@@ -17,26 +17,6 @@ public class ApiJsonContractTests
     private static JsonElement Serialize<T>(T value) => JsonSerializer.SerializeToElement(value, Web);
 
     [Fact]
-    public void CrawlJobMatchesTheDtoTypeWithARealSeedArray()
-    {
-        var job = CrawlJob.Create(NewCrawlJob.Custom("u1", ["https://a.example/", "https://b.example/x"], 2, 10, false), TestData.Now).Value;
-
-        var json = Serialize(CrawlJobDto.From(job));
-
-        json.GetProperty("status").GetString().Should().Be("Pending");
-        json.GetProperty("mode").GetString().Should().Be("custom");
-        json.GetProperty("token").GetGuid().Should().Be(job.Token);
-        json.GetProperty("host").GetString().Should().Be("a.example");
-        json.GetProperty("seedUrls").EnumerateArray().Select(e => e.GetString()).Should().Equal("https://a.example/", "https://b.example/x");
-        json.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(
-            "id", "token", "mode", "status", "host", "seedUrls", "maxDepth", "maxUrls", "settings", "useJsRendering",
-            "createdAt", "startedAt", "completedAt", "links");
-        json.GetProperty("settings").EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(SettingsFields);
-        json.GetProperty("links").EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(
-            "total", "queued", "fetching", "retrying", "parsing", "indexing", "indexed", "notIndexed", "skipped", "failed", "problems");
-    }
-
-    [Fact]
     public void CrawlStatusCarriesTheSettingsWithEnumsAsLowerCaseStrings()
     {
         var job = TestJobs.From(TestPresets.Settings("page"), CrawlJobStatus.Running, "page");
@@ -44,7 +24,7 @@ public class ApiJsonContractTests
         var json = Serialize(CrawlStatusDto.From(job, new CrawlStatus("running", false, null, null), JobLinkSummary.Empty, null));
 
         json.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(
-            "token", "jobId", "mode", "url", "status", "done", "createdAt", "startedAt", "completedAt", "counts", "limit",
+            "token", "jobId", "scope", "url", "status", "done", "createdAt", "startedAt", "completedAt", "counts", "limit",
             "settings", "sitemap", "result", "error");
         var settings = json.GetProperty("settings");
         settings.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(SettingsFields);

@@ -1,5 +1,6 @@
 using FluentAssertions;
 using SamoBot.Core.Domain;
+using SamoBot.Tests.Fakes;
 
 namespace SamoBot.Tests.Domain;
 
@@ -45,7 +46,7 @@ public class CrawlJobTests
     [Fact]
     public void CreateOfALegacyRequestIsACustomJobThatStaysOnItsHosts()
     {
-        var job = CrawlJob.Create(NewCrawlJob.Custom(null, ["https://a.example/"], 3, 500, false), Now).Value;
+        var job = CrawlJob.Create(TestJobs.Custom(null, ["https://a.example/"], 3, 500, false), Now).Value;
 
         (job.Mode, job.Settings).Should().Be(("custom", new CrawlSettings { MaxDepth = 3, MaxUrls = 500 }));
     }
@@ -53,7 +54,7 @@ public class CrawlJobTests
     [Fact]
     public void CreateGivesEveryJobItsOwnToken()
     {
-        var request = NewCrawlJob.Custom(null, ["https://a.example/"], null, null, false);
+        var request = TestJobs.Custom(null, ["https://a.example/"], null, null, false);
 
         var first = CrawlJob.Create(request, Now).Value;
         var second = CrawlJob.Create(request, Now).Value;
@@ -189,7 +190,7 @@ public class CrawlJobTests
 
     [Fact]
     public void CreateWithoutAValidSeedSaysSo() =>
-        CrawlJob.Create(NewCrawlJob.Custom(null, ["", "not a url"], null, null, false), Now).Errors[0].Message
+        CrawlJob.Create(TestJobs.Custom(null, ["", "not a url"], null, null, false), Now).Errors[0].Message
             .Should().Be("At least one valid seed URL is required.");
 
     [Fact]

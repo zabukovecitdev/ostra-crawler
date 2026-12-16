@@ -1,6 +1,6 @@
 # 0018. Crawl modes
 
-Status: Accepted
+Status: Superseded by [0021](0021-crawl-scopes.md)
 
 ## Context
 

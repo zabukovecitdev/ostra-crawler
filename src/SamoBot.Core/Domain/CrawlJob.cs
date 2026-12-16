@@ -10,7 +10,7 @@ public sealed class CrawlJob
     public IReadOnlyList<string> SeedUrls { get; init; } = [];
     public IReadOnlyList<string> AllowedHosts { get; init; } = [];
     public bool UseJsRendering { get; init; }
-    public string Mode { get; init; } = CrawlPresetOptions.Custom;
+    public string Mode { get; init; } = CrawlScopes.Legacy;
     public CrawlSettings Settings { get; init; } = new();
     public Guid Token { get; init; }
     public DateTimeOffset? SitemapSeededAt { get; init; }
