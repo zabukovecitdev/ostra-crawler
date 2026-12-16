@@ -17,7 +17,7 @@ public class PostgresCrawlJobRepositoryTests(PostgresFixture postgres) : IAsyncL
     private PostgresCrawlJobRepository Repository() => new(postgres.DataSource);
 
     private static CrawlJob NewJob() => CrawlJob.Create(
-        NewCrawlJob.Custom("owner-1", ["https://a.example/", "https://b.example/x"], 3, 100, true),
+        TestJobs.Custom("owner-1", ["https://a.example/", "https://b.example/x"], 3, 100, true),
         TestData.Now).Value;
 
     [Fact]

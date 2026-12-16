@@ -17,7 +17,7 @@ public class PostgresCrawlKeyTests(PostgresFixture postgres) : IAsyncLifetime
 
     private PostgresCrawlJobRepository Repository() => new(postgres.DataSource);
 
-    private static CrawlJob NewJob() => CrawlJob.Create(NewCrawlJob.Custom(null, ["https://a.example/"], 2, 100, false), TestData.Now).Value;
+    private static CrawlJob NewJob() => CrawlJob.Create(TestJobs.Custom(null, ["https://a.example/"], 2, 100, false), TestData.Now).Value;
 
     [Fact]
     public async Task ConcurrentInsertsWithOneKeyYieldASingleWinner()
@@ -32,7 +32,7 @@ public class PostgresCrawlKeyTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     private static CrawlJob JobOf(string owner, string url) =>
-        CrawlJob.Create(NewCrawlJob.Custom(owner, [url], 2, 100, false), TestData.Now).Value;
+        CrawlJob.Create(TestJobs.Custom(owner, [url], 2, 100, false), TestData.Now).Value;
 
     [Fact]
     public async Task ParallelStartsNeverExceedTheOwnersActiveCap()

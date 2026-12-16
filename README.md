@@ -5,16 +5,8 @@ by how fast it answers, and refuses to connect to private addresses. PostgreSQL 
 the parsed pages, the jobs and the events all live in one database. Crawled pages are indexed in Meilisearch, and an MCP server
 makes that search available to AI assistants.
 
-A crawl starts with one choice, a mode. A mode is a named preset of the settings every crawl has (stay on one host or follow links
-out, number of pages, depth, sitemap seeding, redirects, what the result shows), and new modes are added in configuration
-(`Crawler:Modes`). Every mode may take overrides of its settings in a request, but only where the preset allows: a single page is
-locked, a whole site takes a depth and a page limit, a spider also whether to follow links out.
-
-| Mode | For | What it does |
-|---|---|---|
-| **Single page** | Ad hoc questions | Fetches one URL, indexes it and returns it as Markdown. Follows redirects, no links. |
-| **Whole site** | Indexing a site | Seeds from the sitemaps of the host, then follows links on that host only. A server cap (`Crawler:MaxUrlsPerJob`, 50,000) applies. |
-| **Spider** | Exploring outward | Follows links, also to other sites, up to a link limit (500 by default, at most 10,000) and a depth (3, at most 10). |
+A crawl fetches exactly the URL you request, indexes it and returns it as cleaned Markdown. It follows redirects but no links. Chrome
+rendering is a per-crawl switch (`renderJs`).
 
 ```
                 +-----------------------------+
@@ -54,13 +46,12 @@ Start a crawl with the API (or the MCP tools at `/mcp`), then poll its token:
 
 ```bash
 curl -H "X-Api-Key: $DASHBOARD_API_KEY" -H 'Content-Type: application/json' \
-  -d '{"conversationId":"'"$(uuidgen)"'","mode":"page","url":"https://example.com/"}' http://localhost:5080/api/v1/crawls
+  -d '{"conversationId":"'"$(uuidgen)"'","url":"https://example.com/"}' http://localhost:5080/api/v1/crawls
 curl -H "X-Api-Key: $DASHBOARD_API_KEY" http://localhost:5080/api/v1/crawls/{token}
 curl -H "X-Api-Key: $DASHBOARD_API_KEY" http://localhost:5080/api/v1/crawls/{token}/content
 ```
 
-`mode` is a preset of `Crawler:Modes` (`page`, `site` or `spider`, or one added in configuration). `conversationId` is a UUID your client makes once per conversation; repeating a request with it returns the same crawl. `site` and
-`spider` take `linkLimit` and `maxDepth`, `spider` also `followExternalLinks`; a `page` takes none. The cleaned Markdown is at
+`renderJs` renders the page with Chrome. `conversationId` is a UUID your client makes once per conversation; repeating a request with it returns the same crawl. The cleaned Markdown is at
 `/api/v1/crawls/{token}/content`. See [docs/api-contract.md](docs/api-contract.md).
 
 ## Interesting parts

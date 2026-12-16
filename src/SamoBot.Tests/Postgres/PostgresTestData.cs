@@ -14,7 +14,7 @@ public static class PostgresTestData
         string status = "Running",
         string allowedHosts = """["a.example"]""",
         int? maxUrls = null) =>
-        InsertModeJob(dataSource, CrawlPresetOptions.Custom, allowedHosts, new CrawlSettings { MaxUrls = maxUrls }, status);
+        InsertModeJob(dataSource, CrawlJob.LegacyMode, allowedHosts, new CrawlSettings { MaxUrls = maxUrls }, status);
 
     public static Task<int> InsertLegacyJob(NpgsqlDataSource dataSource, int? maxDepth = null, int? maxUrls = null) =>
         Scalar<int>(

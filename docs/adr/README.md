@@ -22,9 +22,9 @@ Each record names the code it is about, so `grep` for a symbol finds its reasons
 | [0015](0015-dashboard-frontend.md) | Dashboard frontend (superseded by 0019) |
 | [0016](0016-content-processing-pipeline.md) | Content processing pipeline (proposed) |
 | [0017](0017-health-probes-and-shutdown.md) | Health probes and graceful shutdown |
-| [0018](0018-crawl-modes.md) | Crawl modes |
+| [0018](0018-crawl-modes.md) | Crawl modes (superseded by 0021) |
 | [0019](0019-remove-the-dashboard.md) | Remove the dashboard |
 | [0020](0020-remove-analytics.md) | Remove analytics |
-| [0020](0020-remove-analytics.md) | Remove analytics |
+| [0021](0021-one-url-per-crawl.md) | One URL per crawl |
 
 New record: copy the shape of an existing one (Status, Context, Decision, Consequences) and add a row above.

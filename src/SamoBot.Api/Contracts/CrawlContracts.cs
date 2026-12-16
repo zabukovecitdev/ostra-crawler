@@ -6,12 +6,8 @@ namespace SamoBot.Api.Contracts;
 public sealed record CreateCrawlRequest
 {
     public Guid? ConversationId { get; init; }
-    public string Mode { get; init; } = string.Empty;
     public string Url { get; init; } = string.Empty;
-    public bool? UseJsRendering { get; init; }
-    public int? LinkLimit { get; init; }
-    public int? MaxDepth { get; init; }
-    public bool? FollowExternalLinks { get; init; }
+    public bool? RenderJs { get; init; }
 }
 
 public sealed record CrawlSettingsDto(
@@ -33,7 +29,7 @@ public sealed record CrawlSettingsDto(
         settings.Result.ToString().ToLowerInvariant());
 }
 
-public sealed record CrawlStartedDto(Guid Token, int JobId, string Mode, string Status, string StatusUrl);
+public sealed record CrawlStartedDto(Guid Token, int JobId, string Status, string StatusUrl);
 
 public sealed record CrawlCountsDto(int Discovered, int Fetched, int Stored, int Indexed, int Failed, int Skipped)
 {
@@ -70,7 +66,6 @@ public sealed record CrawlResultDto(
 public sealed record CrawlStatusDto(
     Guid Token,
     int JobId,
-    string Mode,
     string Url,
     string Status,
     bool Done,
@@ -87,7 +82,6 @@ public sealed record CrawlStatusDto(
     public static CrawlStatusDto From(CrawlJob job, CrawlStatus status, JobLinkSummary links, CrawlResultDto? result) => new(
         job.Token,
         job.Id,
-        job.Mode,
         job.SeedUrls.Count > 0 ? job.SeedUrls[0] : string.Empty,
         status.Word,
         status.Done,

@@ -45,7 +45,6 @@ public class CrawlToolsTests : IAsyncLifetime
         builder.Services.AddSingleton<IMarkdownPipeline>(new FakeMarkdownPipeline());
         builder.Services.AddSingleton<TimeProvider>(new FakeTimeProvider(TestData.Now));
         builder.Services.AddSingleton(new CrawlLimits());
-        builder.Services.AddSingleton(TestPresets.Fresh());
         builder.Services.AddScoped<CrawlJobService>();
         builder.Services.AddScoped<CrawlContentService>();
         _app = builder.Build();

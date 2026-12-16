@@ -5,11 +5,11 @@ using SamoBot.Core.Jobs;
 
 namespace SamoBot.Api.Crawls;
 
-public sealed class CrawlStarter(CrawlJobService service, CrawlPresetOptions presets, CrawlLimits limits)
+public sealed class CrawlStarter(CrawlJobService service)
 {
     public async Task<Result<CrawlJob>> Start(CreateCrawlRequest request, string? owner, CancellationToken ct)
     {
-        var input = CrawlRequestMapper.ToNewJob(request, owner, presets, limits);
+        var input = CrawlRequestMapper.ToNewJob(request, owner);
         if (input.IsFailed)
         {
             return input.ToResult<CrawlJob>();

@@ -1,5 +1,4 @@
 using FluentAssertions;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Time.Testing;
 using SamoBot.Adapters.Postgres;
 using SamoBot.Api.Contracts;
@@ -40,22 +39,10 @@ public class PostgresNewPresetTests(PostgresFixture postgres) : IAsyncLifetime
 
     private static readonly CrawlLimits Limits = new();
 
-    private static CrawlPresetOptions DocsPresets() => new ConfigurationBuilder()
-        .AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["Crawler:Modes:docs:Defaults:MaxDepth"] = "2",
-            ["Crawler:Modes:docs:Defaults:MaxUrls"] = "100",
-            ["Crawler:Modes:docs:Defaults:SeedFromSitemap"] = "true"
-        })
-        .Build()
-        .GetSection("Crawler")
-        .Get<CrawlPresetOptions>()!;
-
     private async Task<CrawlJob> StartedDocsJob()
     {
-        var request = new CreateCrawlRequest { ConversationId = Guid.NewGuid(), Mode = "docs", Url = $"https://{Host}/start" };
-        var input = CrawlRequestMapper.ToNewJob(request, null, DocsPresets(), Limits).Value;
-        return await Started(input.Settings, input.Mode);
+        var settings = TestPresets.Settings("site") with { MaxUrls = 100 };
+        return await Started(settings, "site");
     }
 
     private async Task<CrawlJob> Started(CrawlSettings settings, string mode)
@@ -80,11 +67,11 @@ public class PostgresNewPresetTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ThePresetOfTheConfigurationBecomesTheSettingsOfTheJob()
+    public async Task TheSiteScopeBecomesTheSettingsOfTheJob()
     {
         var job = await StartedDocsJob();
 
-        (job.Mode, job.Settings).Should().Be(("docs", new CrawlSettings { MaxDepth = 2, MaxUrls = 100, SeedFromSitemap = true }));
+        (job.Mode, job.Settings).Should().Be(("site", new CrawlSettings { MaxUrls = 100, SeedFromSitemap = true, RedirectScope = RedirectScope.WwwVariant }));
     }
 
     [Fact]
@@ -114,9 +101,9 @@ public class PostgresNewPresetTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ASitemapUrlThatRedirectsToAnotherHostNeverExpandsTheHostsOfAnAnyHostPresetThatSeedsFromTheSitemap()
+    public async Task ASitemapUrlThatRedirectsToAnotherHostNeverExpandsTheHostsOfAnAnyHostJobThatSeedsFromTheSitemap()
     {
-        var job = await Started(new CrawlSettings { SeedFromSitemap = true, RedirectScope = RedirectScope.AnyHost }, "docs");
+        var job = await Started(new CrawlSettings { SeedFromSitemap = true, RedirectScope = RedirectScope.AnyHost }, "site");
         await Walked(2);
         await Seeds.SeedReady(SitemapBatchHandler.MaxAttempts, default);
         var sitemapUrl = (await Frontier.Claim(10, Lease, TimeSpan.FromSeconds(30), default))[0];

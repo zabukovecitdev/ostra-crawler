@@ -40,75 +40,26 @@ Compose reads `.env` next to `compose.yaml` (copy `.env.example`).
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `minioadmin` | RustFS credentials and `MinIO:AccessKey`, `MinIO:SecretKey` |
 | `MEILI_MASTER_KEY` | `masterKey` | Meilisearch master key and `Meilisearch:ApiKey` |
 | `CHROME_RENDERING_ENABLED` | `false` | `ChromeRendering:Enabled` of the worker |
-| `CRAWLER_MAX_URLS_PER_JOB` | `50000` | `Crawler:MaxUrlsPerJob` (see [Crawl modes](#crawl-modes)) |
+| `CRAWLER_MAX_URLS_PER_JOB` | `50000` | `Crawler:MaxUrlsPerJob` (see [What a crawl fetches](#what-a-crawl-fetches)) |
 
-## Crawl modes
+## What a crawl fetches
 
-`POST /api/v1/crawls` starts a crawl with a mode, which is a partly locked preset of the settings every crawl has; see
-[ADR 0018](adr/0018-crawl-modes.md), which also lists how to add a setting. The presets come from `Crawler:Modes`. `page`, `site`
-and `spider` are built in. Each entry of the section is a mode:
-
-| Field | Meaning |
-|---|---|
-| `Title`, `Line` | The text of the picker of the dashboard (the name of the mode is shown without a `Title`) |
-| `Defaults` | The settings of the crawl, below |
-| `Overridable` | The names of the settings a request may replace: `maxDepth`, `linkLimit` (the `MaxUrls`), `followExternalLinks`. Anything not listed is locked |
-
-The fields of `Defaults`:
-
-| Field | Default | Meaning |
-|---|---|---|
-| `MaxDepth` | none | Link levels below the seed, `0` is the seed alone, none is unlimited |
-| `MaxUrls` | none | URLs the crawl may store; none means all, up to `Crawler:MaxUrlsPerJob` |
-| `MaxRedirects` | `5` | Redirects followed one after the other |
-| `FollowExternalLinks` | `false` | Follow links out to other hosts |
-| `SeedFromSitemap` | `false` | Seed from the sitemaps of the hosts |
-| `RedirectScope` | `SameHost` | `SameHost`, `WwwVariant` or `AnyHost`: where a redirect of a seed may lead |
-| `Result` | `Progress` | `Page` shows the one page as the result of the crawl (use it with a `MaxDepth` of 0), `Progress` shows counts |
-
-A new mode needs no code. This adds `docs`, a crawl of one site to depth 2, seeded from its sitemap, up to 100 pages, where a
-request may change the depth (`appsettings.json` of the API and the worker, or environment variables such as
-`Crawler__Modes__docs__Defaults__MaxDepth=2` and `Crawler__Modes__docs__Overridable__0=maxDepth`):
-
-```json
-{
-  "Crawler": {
-    "Modes": {
-      "docs": {
-        "Title": "Documentation",
-        "Line": "Crawl a documentation site from its sitemap.",
-        "Defaults": { "MaxDepth": 2, "MaxUrls": 100, "SeedFromSitemap": true, "RedirectScope": "WwwVariant" },
-        "Overridable": ["maxDepth"]
-      }
-    }
-  }
-}
-```
-
-`{ "mode": "docs", "url": "https://example.com/" }` then starts it, and the dashboard lists it. Mode names are lower-case slugs of
-1 to 64 characters (`custom` is reserved), matched without regard to case. An entry of the configuration is merged into the
-built-in mode of the same name: set only the fields you want to change, and the others keep their built-in value. The names of
-`Overridable` are added to the built-in ones, so a built-in mode cannot be locked further. A request may replace only the settings
-a mode lists in `Overridable`; any other override is answered with a `400` that names the field.
-
-The API and the worker check the modes when they start and refuse to start with a message that names the entry of a mode with a
-bad name, a number out of range, an undefined `RedirectScope` or `Result`, or an unknown name in `Overridable`.
+`POST /api/v1/crawls` fetches exactly the requested URL: no depth, no links followed, no sitemap; see
+[ADR 0021](adr/0021-one-url-per-crawl.md). A redirect of the URL may lead to any host. `renderJs` switches Chrome rendering on for the
+crawl (the worker needs `ChromeRendering:Enabled`). Robots rules, directives and per-host pacing apply as always.
 
 The limits of the server are in `Crawler`:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `MaxUrlsPerJob` | `50000` | The ceiling of the URL limit of every crawl, also of the presets of the configuration and of `POST /api/v1/crawl-jobs`. A crawl without a limit gets it. Environment variable `Crawler__MaxUrlsPerJob`, `CRAWLER_MAX_URLS_PER_JOB` in `.env` |
-| `MaxLinkLimit` | `10000` | The largest `linkLimit` of a request |
-| `MaxDepth` | `10` | The largest `maxDepth` of a request, and of a preset |
+| `MaxUrlsPerJob` | `50000` | The ceiling of the URL limit of every crawl . A crawl without a limit gets it. Environment variable `Crawler__MaxUrlsPerJob`, `CRAWLER_MAX_URLS_PER_JOB` in `.env` |
 
-The API reads the limits and the modes when it creates the job, so set them on the `api` service; `compose.yaml` passes
-`Crawler__MaxUrlsPerJob` to the `api` and the `worker` (the worker validates the modes of its own configuration too).
-The settings are stored on the job, so changing a mode or a limit affects new crawls only.
+The API reads the limits when it creates the job, so set them on the `api` service; `compose.yaml` passes
+`Crawler__MaxUrlsPerJob` to the `api` and the `worker`. The settings are stored on the job, so changing a limit affects new crawls only.
 
 ### Sitemap seeding and the upgrade to the crawl modes
 
-A crawl with `SeedFromSitemap` (the `site` mode, and any mode of yours that sets it) waits for the sitemaps of its hosts. The
+A crawl with `SeedFromSitemap` (a job made before ADR 0021) waits for the sitemaps of its hosts. The
 `SiteSeedBatchHandler` loop of the worker does that every second: it requests a sitemap walk for each host the crawl still waits
 for, and adds the sitemap URLs once every host is read, up to the URL limit of the crawl. It seeds one host at a time in chunks of
 5,000 URLs, with a progress row per job and host (`JobSeedHosts`). The API takes no part, so a worker must be running for such a
@@ -197,9 +148,8 @@ dotnet test src/SamoBot.Tests --filter "Category=Integration"   # needs Docker
 ```
 
 `scripts/smoke-test.sh` checks a running stack end to end: the API probes, the API key, a crawl of one public page
-(`https://example.com/` by default, `SMOKE_URL` and `SMOKE_QUERY` change it), search, the stored page and its Markdown, the three crawl modes
-through `POST /api/v1/crawls` (the whole site check asserts that the crawl completes and was seeded, not what the sitemap holds;
-the spider check crawls `SMOKE_SPIDER_URL`, an IANA page, with a link limit of 3 and asserts the limit), and the dashboard with its `/api` proxy. It needs internet access and `DASHBOARD_API_KEY` from `.env`:
+(`https://example.com/` by default, `SMOKE_URL` and `SMOKE_QUERY` change it), search, the stored page and its Markdown, the crawl
+through `POST /api/v1/crawls` (it asserts that only the requested page was fetched), and the MCP tools. It needs internet access and `DASHBOARD_API_KEY` from `.env`:
 
 ```bash
 docker compose up -d --build
