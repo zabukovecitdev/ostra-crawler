@@ -22,7 +22,7 @@ public sealed class SitemapBatchHandler(ISitemapStore store, SitemapRefresher re
         }
 
         var claim = await store.ClaimNext(Lease, ct);
-        return claim is null ? 0 : await Refresh(claim, ct);
+        return claim.IsFailed ? 0 : await Refresh(claim.Value, ct);
     }
 
     private async Task<int> Refresh(SitemapClaim claim, CancellationToken ct)

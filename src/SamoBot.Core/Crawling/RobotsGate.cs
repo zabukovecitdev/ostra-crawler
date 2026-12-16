@@ -48,9 +48,9 @@ public sealed class RobotsGate(
     private async Task<RobotsRules> LoadFresh(string host, CancellationToken ct)
     {
         var stored = await store.Find(host, ct);
-        if (stored is not null && stored.ExpiresAt > timeProvider.GetUtcNow())
+        if (stored.IsSuccess && stored.Value.ExpiresAt > timeProvider.GetUtcNow())
         {
-            return stored;
+            return stored.Value;
         }
 
         var downloaded = await source.Download(host, ct);

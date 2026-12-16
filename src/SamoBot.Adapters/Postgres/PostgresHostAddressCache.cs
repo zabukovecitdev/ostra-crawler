@@ -1,3 +1,5 @@
+using FluentResults;
+using SamoBot.Core.Common;
 using System.Net;
 using Dapper;
 using Npgsql;
@@ -23,12 +25,14 @@ public sealed class PostgresHostAddressCache(NpgsqlDataSource dataSource) : IHos
         WHERE "Host" = @Host OR starts_with("Host", @Prefix)
         """;
 
-    public async Task<ResolvedHost?> Find(string host, CancellationToken ct)
+    public async Task<Result<ResolvedHost>> Find(string host, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         var row = await connection.QuerySingleOrDefaultAsync<HostAddressRow>(
             new CommandDefinition(FindSql, Keys(host), cancellationToken: ct));
-        return row is null ? null : new ResolvedHost(host, Parse(row.ResolvedAddresses), row.ResolvedAt);
+        return row is null
+            ? Result.Fail<ResolvedHost>(new NotFoundError($"No addresses are cached for {host}."))
+            : Result.Ok(new ResolvedHost(host, Parse(row.ResolvedAddresses), row.ResolvedAt));
     }
 
     public async Task Save(ResolvedHost resolved, CancellationToken ct)

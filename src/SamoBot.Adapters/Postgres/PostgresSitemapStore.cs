@@ -1,4 +1,5 @@
 using Dapper;
+using FluentResults;
 using Npgsql;
 using NpgsqlTypes;
 using SamoBot.Core.Domain;
@@ -117,14 +118,16 @@ public sealed class PostgresSitemapStore(NpgsqlDataSource dataSource, TimeProvid
         await connection.ExecuteAsync(new CommandDefinition(RequestWaitingSql, new { Now = now, FreshAfter = now - maxAge }, cancellationToken: ct));
     }
 
-    public async Task<SitemapClaim?> ClaimNext(TimeSpan lease, CancellationToken ct)
+    public async Task<Result<SitemapClaim>> ClaimNext(TimeSpan lease, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         var now = timeProvider.GetUtcNow();
         var parameters = new { Now = now, LeaseSeconds = lease.TotalSeconds, MaxAttempts = SitemapBatchHandler.MaxAttempts };
         var claimed = await connection.QuerySingleOrDefaultAsync<(string? Host, DateTimeOffset LeaseUntil)>(
             new CommandDefinition(ClaimSql, parameters, cancellationToken: ct));
-        return claimed.Host is { } host ? new SitemapClaim(host, now, claimed.LeaseUntil) : null;
+        return claimed.Host is { } host
+            ? Result.Ok(new SitemapClaim(host, now, claimed.LeaseUntil))
+            : Result.Fail<SitemapClaim>(new NoSitemapDueError());
     }
 
     public async Task Release(SitemapClaim claim, CancellationToken ct)
@@ -148,7 +151,7 @@ public sealed class PostgresSitemapStore(NpgsqlDataSource dataSource, TimeProvid
         return seconds is > 0 ? TimeSpan.FromSeconds(seconds.Value) : TimeSpan.Zero;
     }
 
-    public async Task<bool> Complete(SitemapClaim claim, SitemapWalkResult result, CancellationToken ct)
+    public async Task<Result> Complete(SitemapClaim claim, SitemapWalkResult result, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
@@ -157,7 +160,7 @@ public sealed class PostgresSitemapStore(NpgsqlDataSource dataSource, TimeProvid
         if (AsUtcOffset(leaseUntil) != claim.LeaseUntil)
         {
             await transaction.RollbackAsync(ct);
-            return false;
+            return Result.Fail(new SitemapLeaseLostError(claim.Host));
         }
 
         if (result.Files.Count > 0 || result.Gone)
@@ -168,7 +171,7 @@ public sealed class PostgresSitemapStore(NpgsqlDataSource dataSource, TimeProvid
         var parameters = new { claim.Host, claim.ClaimedAt, Now = timeProvider.GetUtcNow() };
         await connection.ExecuteAsync(new CommandDefinition(CompleteSql, parameters, transaction, cancellationToken: ct));
         await transaction.CommitAsync(ct);
-        return true;
+        return Result.Ok();
     }
 
     private static DateTimeOffset? AsUtcOffset(DateTime? value) =>

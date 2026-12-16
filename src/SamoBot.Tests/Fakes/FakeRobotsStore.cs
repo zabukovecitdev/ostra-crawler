@@ -1,3 +1,5 @@
+using FluentResults;
+using SamoBot.Core.Common;
 using SamoBot.Core.Domain;
 using SamoBot.Core.Ports;
 
@@ -12,10 +14,10 @@ public sealed class FakeRobotsStore : IRobotsStore
 
     public void Seed(RobotsRules rules) => _rows[rules.Host] = rules;
 
-    public Task<RobotsRules?> Find(string host, CancellationToken ct)
+    public Task<Result<RobotsRules>> Find(string host, CancellationToken ct)
     {
         GetCalls++;
-        return Task.FromResult(_rows.GetValueOrDefault(host));
+        return Task.FromResult(_rows.TryGetValue(host, out var rules) ? Result.Ok(rules) : Result.Fail<RobotsRules>(new NotFoundError("missing")));
     }
 
     public Task Save(RobotsRules rules, CancellationToken ct)

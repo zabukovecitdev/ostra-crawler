@@ -1,3 +1,4 @@
+using FluentResults;
 using System.Net;
 
 namespace SamoBot.Core.Ports;
@@ -6,7 +7,7 @@ public sealed record ResolvedHost(string Host, IReadOnlyList<IPAddress> Addresse
 
 public interface IHostAddressCache
 {
-    Task<ResolvedHost?> Find(string host, CancellationToken ct);
+    Task<Result<ResolvedHost>> Find(string host, CancellationToken ct);
 
     Task Save(ResolvedHost resolved, CancellationToken ct);
 

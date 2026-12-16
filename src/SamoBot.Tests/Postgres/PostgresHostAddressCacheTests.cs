@@ -21,7 +21,7 @@ public class PostgresHostAddressCacheTests(PostgresFixture postgres) : IAsyncLif
 
     [Fact]
     public async Task FindOfAnUnknownHostReturnsNull() =>
-        (await Cache.Find("nobody.example", default)).Should().BeNull();
+        (await Cache.Find("nobody.example", default)).IsFailed.Should().BeTrue();
 
     [Fact]
     public async Task SaveThenFindRoundTripsTheAddressesAndTheTime()
@@ -30,9 +30,9 @@ public class PostgresHostAddressCacheTests(PostgresFixture postgres) : IAsyncLif
         await PostgresTestData.InsertUrl(postgres.DataSource, job, "https://a.example/");
 
         await Cache.Save(Resolved("a.example", "8.8.8.8", "2606:4700:4700::1111"), default);
-        var found = await Cache.Find("a.example", default);
+        var found = (await Cache.Find("a.example", default)).Value;
 
-        found!.Addresses.Select(a => a.ToString()).Should().Equal("8.8.8.8", "2606:4700:4700::1111");
+        found.Addresses.Select(a => a.ToString()).Should().Equal("8.8.8.8", "2606:4700:4700::1111");
         found.ResolvedAt.Should().Be(TestData.Now);
     }
 
@@ -44,7 +44,7 @@ public class PostgresHostAddressCacheTests(PostgresFixture postgres) : IAsyncLif
 
         await Cache.Save(Resolved("a.example", "8.8.8.8"), default);
 
-        (await Cache.Find("a.example", default))!.Addresses.Should().ContainSingle();
+        (await Cache.Find("a.example", default)).Value.Addresses.Should().ContainSingle();
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public class PostgresHostAddressCacheTests(PostgresFixture postgres) : IAsyncLif
 
         await Cache.Clear("a.example", default);
 
-        (await Cache.Find("a.example", default)).Should().BeNull();
+        (await Cache.Find("a.example", default)).IsFailed.Should().BeTrue();
     }
 
     [Fact]
@@ -72,12 +72,12 @@ public class PostgresHostAddressCacheTests(PostgresFixture postgres) : IAsyncLif
 
         await Cache.Save(Resolved("a_b.example", "8.8.8.8"), default);
 
-        (await Cache.Find("a_b.example", default))!.Addresses.Should().ContainSingle();
+        (await Cache.Find("a_b.example", default)).Value.Addresses.Should().ContainSingle();
         var other = await PostgresTestData.Scalar<int>(
             postgres.DataSource,
             """SELECT count(*)::int FROM "Hosts" WHERE "Host" = 'axb.example:8080' AND "ResolvedAt" IS NOT NULL""");
         other.Should().Be(0);
-        (await Cache.Find("axb.example", default)).Should().BeNull();
+        (await Cache.Find("axb.example", default)).IsFailed.Should().BeTrue();
     }
 
     [Fact]
@@ -85,6 +85,6 @@ public class PostgresHostAddressCacheTests(PostgresFixture postgres) : IAsyncLif
     {
         await Cache.Save(Resolved("ghost.example", "8.8.8.8"), default);
 
-        (await Cache.Find("ghost.example", default)).Should().BeNull();
+        (await Cache.Find("ghost.example", default)).IsFailed.Should().BeTrue();
     }
 }

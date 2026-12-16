@@ -73,12 +73,12 @@ public sealed class SafeResolver(
         }
 
         var found = await cache.Find(host, ct);
-        if (found is null || timeProvider.GetUtcNow() - found.ResolvedAt >= ttl)
+        if (found.IsFailed || timeProvider.GetUtcNow() - found.Value.ResolvedAt >= ttl)
         {
             return [];
         }
 
-        return found.Addresses.Where(IsAllowed).ToList();
+        return found.Value.Addresses.Where(IsAllowed).ToList();
     }
 
     private Task Remember(string host, IReadOnlyList<IPAddress> allowed, CancellationToken ct) =>

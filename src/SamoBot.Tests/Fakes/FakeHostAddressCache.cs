@@ -1,3 +1,5 @@
+using FluentResults;
+using SamoBot.Core.Common;
 using SamoBot.Core.Ports;
 
 namespace SamoBot.Tests.Fakes;
@@ -10,8 +12,8 @@ public sealed class FakeHostAddressCache : IHostAddressCache
 
     public int Clears { get; private set; }
 
-    public Task<ResolvedHost?> Find(string host, CancellationToken ct) =>
-        Task.FromResult(Entries.GetValueOrDefault(host));
+    public Task<Result<ResolvedHost>> Find(string host, CancellationToken ct) =>
+        Task.FromResult(Entries.TryGetValue(host, out var entry) ? Result.Ok(entry) : Result.Fail<ResolvedHost>(new NotFoundError("missing")));
 
     public Task Save(ResolvedHost resolved, CancellationToken ct)
     {
