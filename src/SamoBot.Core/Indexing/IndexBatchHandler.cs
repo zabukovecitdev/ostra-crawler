@@ -7,10 +7,11 @@ namespace SamoBot.Core.Indexing;
 public sealed class IndexBatchHandler(IIndexBacklog queue, ISearchIndex searchIndex, TimeProvider timeProvider) : IWorkHandler
 {
     private const int BatchSize = 50;
+    private static readonly TimeSpan Lease = TimeSpan.FromMinutes(5);
 
     public async Task<int> HandleBatch(CancellationToken ct)
     {
-        var pages = await queue.Claim(BatchSize, ct);
+        var pages = await queue.Claim(BatchSize, Lease, ct);
         if (pages.Count == 0)
         {
             return 0;

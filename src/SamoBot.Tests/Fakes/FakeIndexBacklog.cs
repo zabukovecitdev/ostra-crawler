@@ -8,7 +8,7 @@ public sealed class FakeIndexBacklog(params PageToIndex[] due) : IIndexBacklog
     public int? LastBatchSize { get; private set; }
     public List<int> Indexed { get; } = [];
 
-    public Task<IReadOnlyList<PageToIndex>> Claim(int batchSize, CancellationToken ct)
+    public Task<IReadOnlyList<PageToIndex>> Claim(int batchSize, TimeSpan lease, CancellationToken ct)
     {
         LastBatchSize = batchSize;
         return Task.FromResult<IReadOnlyList<PageToIndex>>(due);
