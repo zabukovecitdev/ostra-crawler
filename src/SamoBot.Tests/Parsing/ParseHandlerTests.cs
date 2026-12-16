@@ -51,6 +51,26 @@ public class ParseHandlerTests
     }
 
     [Fact]
+    public async Task ACanonicalThatCannotBeResolvedIsDropped()
+    {
+        var completed = await Run(new ParsedPage { Canonical = "mailto:someone@a.example" });
+
+        completed.Page.Canonical.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AParsedPageWithoutMetadataHasEmptyFields()
+    {
+        var completed = await Run(new ParsedPage());
+
+        var page = completed.Page;
+        new[] { page.Title, page.Description, page.Keywords, page.Author, page.Language, page.Canonical, page.BodyText, page.BaseHref }
+            .Should().OnlyContain(value => value == string.Empty);
+        new[] { new ParsedImage().Src, new ParsedImage().Alt, new ParsedImage().Title, new ParsedImage().Width, new ParsedImage().Height }
+            .Should().OnlyContain(value => value == string.Empty);
+    }
+
+    [Fact]
     public async Task ACanonicalThatNamesThePageItselfChangesNothing()
     {
         var completed = await Run(new ParsedPage { Canonical = "https://A.example/x#top" });

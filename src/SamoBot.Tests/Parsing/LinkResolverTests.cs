@@ -45,4 +45,10 @@ public class LinkResolverTests
     {
         Resolve("/p#one", "/p#two", "https://A.example/p").Should().Equal("https://a.example/p");
     }
+
+    [Fact]
+    public void ResolveKeepsHttpAndHttpsLinks()
+    {
+        Resolve("http://b.example/z", "https://b.example/y").Should().Equal("http://b.example/z", "https://b.example/y");
+    }
 }
