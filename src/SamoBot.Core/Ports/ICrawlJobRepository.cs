@@ -15,7 +15,7 @@ public interface ICrawlJobRepository
 
     Task<int> Insert(CrawlJob job, CancellationToken ct);
 
-    Task<Result<int>> InsertKeyed(CrawlJob job, CrawlKey key, CancellationToken ct);
+    Task<Result<int>> InsertKeyed(CrawlJob job, CrawlKey key, int maxActivePerOwner, CancellationToken ct);
 
     Task Save(CrawlJob job, CancellationToken ct);
 

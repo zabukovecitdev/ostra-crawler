@@ -1,7 +1,6 @@
 using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Encodings.Web;
+using FluentResults;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 
@@ -12,16 +11,16 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<AuthenticationS
     public const string SchemeName = "ApiKey";
     public const string HeaderName = "X-Api-Key";
 
-    private readonly IOptionsMonitor<ApiKeyOptions> _apiKeyOptions;
+    private readonly ApiClientRegistry _clients;
 
     public ApiKeyAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
         UrlEncoder encoder,
-        IOptionsMonitor<ApiKeyOptions> apiKeyOptions)
+        ApiClientRegistry clients)
         : base(options, logger, encoder)
     {
-        _apiKeyOptions = apiKeyOptions;
+        _clients = clients;
     }
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
@@ -31,33 +30,25 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<AuthenticationS
             return Task.FromResult(AuthenticateResult.NoResult());
         }
 
-        var expected = _apiKeyOptions.CurrentValue.Key;
-        if (string.IsNullOrEmpty(expected))
+        if (!_clients.HasClients)
         {
             return Task.FromResult(AuthenticateResult.Fail("API key not configured on server."));
         }
 
-        if (keyHeader.Count != 1 || !KeysMatch(keyHeader[0], expected))
+        var client = keyHeader.Count == 1 ? _clients.Authenticate(keyHeader[0] ?? string.Empty) : Result.Fail<string>("Invalid API key.");
+        if (client.IsFailed)
         {
             return Task.FromResult(AuthenticateResult.Fail("Invalid API key."));
         }
 
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, "api-key-user"),
-            new Claim(ClaimTypes.Name, "Dashboard")
+            new Claim(ClaimTypes.NameIdentifier, client.Value),
+            new Claim(ClaimTypes.Name, client.Value)
         };
         var identity = new ClaimsIdentity(claims, Scheme.Name);
-        var principal = new ClaimsPrincipal(identity);
-        var ticket = new AuthenticationTicket(principal, Scheme.Name);
+        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name);
         return Task.FromResult(AuthenticateResult.Success(ticket));
-    }
-
-    private static bool KeysMatch(string? candidate, string expected)
-    {
-        var left = SHA256.HashData(Encoding.UTF8.GetBytes(candidate ?? string.Empty));
-        var right = SHA256.HashData(Encoding.UTF8.GetBytes(expected));
-        return CryptographicOperations.FixedTimeEquals(left, right);
     }
 }
 

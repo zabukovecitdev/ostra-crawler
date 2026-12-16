@@ -23,6 +23,8 @@ public sealed class RateLimitOptions
 
     public int ApiKeyFailuresPerMinute { get; init; } = 10;
 
+    public int CrawlStartPermitsPerMinute { get; init; } = 10;
+
     public LegacyKeyUse LegacyUserKey { get; private init; }
 
     public static RateLimitOptions From(IConfigurationSection section)
@@ -36,6 +38,7 @@ public sealed class RateLimitOptions
             AnonymousPermitsPerMinute = Read(section, nameof(AnonymousPermitsPerMinute)) ?? defaults.AnonymousPermitsPerMinute,
             SignInPermitsPerMinute = Read(section, nameof(SignInPermitsPerMinute)) ?? defaults.SignInPermitsPerMinute,
             ApiKeyFailuresPerMinute = Read(section, nameof(ApiKeyFailuresPerMinute)) ?? defaults.ApiKeyFailuresPerMinute,
+            CrawlStartPermitsPerMinute = Read(section, nameof(CrawlStartPermitsPerMinute)) ?? defaults.CrawlStartPermitsPerMinute,
             LegacyUserKey = UseOf(user, legacy)
         };
     }
@@ -46,6 +49,7 @@ public sealed class RateLimitOptions
         Require(AnonymousPermitsPerMinute, nameof(AnonymousPermitsPerMinute));
         Require(SignInPermitsPerMinute, nameof(SignInPermitsPerMinute));
         Require(ApiKeyFailuresPerMinute, nameof(ApiKeyFailuresPerMinute));
+        Require(CrawlStartPermitsPerMinute, nameof(CrawlStartPermitsPerMinute));
     }
 
     private static LegacyKeyUse UseOf(int? user, int? legacy) => (user, legacy) switch

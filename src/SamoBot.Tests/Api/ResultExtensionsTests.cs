@@ -3,6 +3,7 @@ using FluentResults;
 using SamoBot.Api.Contracts;
 using SamoBot.Core.Content;
 using SamoBot.Core.Jobs;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace SamoBot.Tests.Api;
@@ -19,6 +20,24 @@ public class ResultExtensionsTests
             (Result.Fail(new CrawlConflictError()).ToProblem().StatusCode, 422),
             (Result.Fail(new PageSkippedError("empty")).ToProblem().StatusCode, 422)
         }.Should().AllSatisfy(pair => pair.Item1.Should().Be(pair.Item2));
+    }
+
+    [Fact]
+    public async Task ATooManyRequestsErrorIsA429WithRetryAfter()
+    {
+        var problem = Result.Fail(new SamoBot.Core.Common.TooManyRequestsError("Cap reached.", 45)).ToProblem();
+        var context = new Microsoft.AspNetCore.Mvc.ActionContext(
+            new Microsoft.AspNetCore.Http.DefaultHttpContext(),
+            new Microsoft.AspNetCore.Routing.RouteData(),
+            new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor());
+        context.HttpContext.Response.Body = new MemoryStream();
+        context.HttpContext.RequestServices = new Microsoft.Extensions.DependencyInjection.ServiceCollection()
+            .AddLogging().AddMvc().Services.BuildServiceProvider();
+
+        await problem.ExecuteResultAsync(context);
+
+        problem.StatusCode.Should().Be(429);
+        context.HttpContext.Response.Headers.RetryAfter.ToString().Should().Be("45");
     }
 
     [Fact]

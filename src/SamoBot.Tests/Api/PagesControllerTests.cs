@@ -86,7 +86,7 @@ public class PagesControllerTests
 
         var result = await Controller("obj", store, reader).GetContent(7, default);
 
-        var refused = result.Should().BeOfType<ObjectResult>().Subject;
+        var refused = result.Should().BeAssignableTo<ObjectResult>().Subject;
         refused.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
         refused.Value.Should().BeOfType<ProblemDetails>().Which.Detail.Should().Be(new ArchiveForbiddenError().Message);
     }
@@ -96,7 +96,7 @@ public class PagesControllerTests
     {
         var result = await Controller(null, new FakeContentStore()).GetContent(7, default);
 
-        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status404NotFound);
+        result.Should().BeAssignableTo<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status404NotFound);
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public class PagesControllerTests
     {
         var result = await Controller(null, new FakeContentStore()).GetMarkdown(7, default);
 
-        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status404NotFound);
+        result.Should().BeAssignableTo<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status404NotFound);
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public class PagesControllerTests
 
         var result = await Controller("obj", new FakeContentStore(), reader, pipeline).GetMarkdown(7, default);
 
-        var refused = result.Should().BeOfType<ObjectResult>().Subject;
+        var refused = result.Should().BeAssignableTo<ObjectResult>().Subject;
         refused.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
         refused.Value.Should().BeOfType<ProblemDetails>().Which.Detail.Should().Be(new ArchiveForbiddenError().Message);
         pipeline.Calls.Should().BeEmpty();
@@ -151,7 +151,7 @@ public class PagesControllerTests
 
         var result = await Controller("obj", store, pipeline: new FakeMarkdownPipeline(failed)).GetMarkdown(7, default);
 
-        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status415UnsupportedMediaType);
+        result.Should().BeAssignableTo<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status415UnsupportedMediaType);
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public class PagesControllerTests
     {
         var result = await Controller(null, new FakeContentStore()).GetLinks(7, "out", 50, 0, default);
 
-        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status404NotFound);
+        result.Should().BeAssignableTo<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status404NotFound);
     }
 
     [Fact]

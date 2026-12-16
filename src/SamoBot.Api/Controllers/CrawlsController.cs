@@ -2,6 +2,8 @@ using System.Security.Claims;
 using FluentResults;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using SamoBot.Api.Hosting;
 using SamoBot.Api.Contracts;
 using SamoBot.Core.Domain;
 using SamoBot.Core.Jobs;
@@ -21,6 +23,7 @@ public sealed class CrawlsController(
     private const string StatusController = "CrawlStatus";
 
     [HttpPost]
+    [EnableRateLimiting(RateLimitingExtensions.CrawlStartPolicy)]
     public async Task<IActionResult> Create([FromBody] CreateCrawlRequest request, CancellationToken ct = default)
     {
         var owner = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;

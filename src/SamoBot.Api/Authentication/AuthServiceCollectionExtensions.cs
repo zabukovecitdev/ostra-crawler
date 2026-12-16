@@ -15,6 +15,11 @@ public static class AuthServiceCollectionExtensions
             .Bind(configuration.GetSection(ApiKeyOptions.SectionName))
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<ApiKeyOptions>, ApiKeyOptionsValidator>();
+        services.AddOptions<ApiClientsOptions>()
+            .Bind(configuration.GetSection(ApiClientsOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<ApiClientsOptions>, ApiClientsOptionsValidator>();
+        services.AddSingleton<ApiClientRegistry>();
         services.Configure<DashboardCorsOptions>(configuration.GetSection(DashboardCorsOptions.SectionName));
         services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.SectionName));
         services.Configure<GoogleAuthOptions>(configuration.GetSection(GoogleAuthOptions.SectionName));

@@ -282,4 +282,54 @@ public class RateLimitingTests
         }.Where(setting => setting.Value is not null);
         return new ConfigurationBuilder().AddInMemoryCollection(settings).Build().GetSection(RateLimitOptions.SectionName);
     }
+
+    private static string Hash(string key) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)));
+
+    private static Dictionary<string, string?> TwoClients() => new()
+    {
+        ["Api:Clients:0:Id"] = "agent-a",
+        ["Api:Clients:0:KeyHash"] = Hash("key-a"),
+        ["Api:Clients:1:Id"] = "agent-b",
+        ["Api:Clients:1:KeyHash"] = Hash("key-b"),
+        ["RateLimiting:UserPermitsPerMinute"] = "5",
+        ["RateLimiting:CrawlStartPermitsPerMinute"] = "5"
+    };
+
+    private static HttpRequestMessage AsClient(string key, HttpMethod method, string url)
+    {
+        var request = From("203.0.113.7", method, url);
+        request.Headers.Add(ApiKeyAuthenticationHandler.HeaderName, key);
+        return request;
+    }
+
+    [Fact]
+    public async Task OneClientUsingUpItsBucketDoesNotLimitAnotherClient()
+    {
+        await using var host = await StartAsync(TwoClients());
+        for (var i = 0; i <= Burst; i++)
+        {
+            await host.Client.SendAsync(AsClient("key-a", HttpMethod.Get, "/api/v1/me"));
+        }
+
+        (await host.Client.SendAsync(AsClient("key-a", HttpMethod.Get, "/api/v1/me"))).StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        (await host.Client.SendAsync(AsClient("key-b", HttpMethod.Get, "/api/v1/me"))).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task StartingCrawlsHasItsOwnBucketAndAProblemBodyWhenExceeded()
+    {
+        await using var host = await StartAsync(TwoClients());
+        for (var i = 0; i < Burst; i++)
+        {
+            (await host.Client.SendAsync(AsClient("key-a", HttpMethod.Post, "/api/v1/test/crawl-start"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        }
+
+        var limited = await host.Client.SendAsync(AsClient("key-a", HttpMethod.Post, "/api/v1/test/crawl-start"));
+        var reads = await host.Client.SendAsync(AsClient("key-a", HttpMethod.Get, "/api/v1/me"));
+
+        limited.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        limited.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+        limited.Headers.RetryAfter!.Delta!.Value.TotalSeconds.Should().BeGreaterThanOrEqualTo(1);
+        reads.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.TooManyRequests);
+    }
 }

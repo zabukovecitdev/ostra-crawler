@@ -60,7 +60,7 @@ public class CrawlJobsControllerTests
     {
         var result = await _controller.Actions(99, Action("start"));
 
-        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status404NotFound);
+        result.Should().BeAssignableTo<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status404NotFound);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public class CrawlJobsControllerTests
 
         var result = await _controller.Actions(5, Action("pause"));
 
-        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status409Conflict);
+        result.Should().BeAssignableTo<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status409Conflict);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public class CrawlJobsControllerTests
 
         var result = await _controller.Actions(5, Action("reprocess"));
 
-        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status409Conflict);
+        result.Should().BeAssignableTo<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status409Conflict);
     }
 
     [Theory]
@@ -178,7 +178,7 @@ public class CrawlJobsControllerTests
 
         var result = await _controller.Recrawl(5, 77, default);
 
-        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status409Conflict);
+        result.Should().BeAssignableTo<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status409Conflict);
         _frontier.Requeued.Should().ContainSingle().Which.Scope.Should().Be(RequeueScope.Link(77));
     }
 }

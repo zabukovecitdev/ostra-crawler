@@ -43,7 +43,7 @@ public sealed class CrawlJobService(
             return Reuse(built.Value, existing.Value);
         }
 
-        var id = await jobs.InsertKeyed(built.Value, key, ct);
+        var id = await jobs.InsertKeyed(built.Value, key, limits.MaxActiveCrawlsPerClient, ct);
         if (id.IsFailed)
         {
             var winner = await jobs.FindActiveByKey(key, ct);
