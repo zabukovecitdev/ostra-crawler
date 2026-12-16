@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SamoBot.Adapters;
 using SamoBot.Adapters.Markdown;
+using SamoBot.Core.Content;
 using SamoBot.Core;
 using SamoBot.Core.Common;
 using SamoBot.Core.Crawling;
@@ -77,11 +78,14 @@ public class ServiceRegistrationTests
     }
 
     [Fact]
-    public async Task ResolveBuildsTheDefaultContentCleaner()
+    public async Task ResolveBuildsTheMarkdownPipeline()
     {
         await using var provider = Build();
 
-        provider.GetRequiredService<IContentCleaner>().Should().BeOfType<MarkdownContentCleaner>();
+        await using var scope = provider.CreateAsyncScope();
+
+        scope.ServiceProvider.GetRequiredService<IMarkdownPipeline>().Should().BeOfType<MarkdownPipeline>();
+        provider.GetRequiredService<IContentCleaner>().Should().BeOfType<PassthroughContentCleaner>();
     }
 
     [Fact]

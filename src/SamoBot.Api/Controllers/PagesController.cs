@@ -1,9 +1,11 @@
 using System.Globalization;
 using System.Text;
+using FluentResults;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
 using SamoBot.Api.Contracts;
+using SamoBot.Core.Content;
 using SamoBot.Core.Domain;
 using SamoBot.Core.Ports;
 
@@ -12,7 +14,7 @@ namespace SamoBot.Api.Controllers;
 [ApiController]
 [Route("api/v1/pages")]
 [Authorize]
-public sealed class PagesController(IPageReader pages, IContentStore contentStore, IContentCleaner cleaner) : ControllerBase
+public sealed class PagesController(IPageReader pages, IContentStore contentStore, IMarkdownPipeline markdown) : ControllerBase
 {
     public const string NoArchiveMessage = "The site asked crawlers not to show a stored copy of this page (noarchive).";
 
@@ -66,6 +68,8 @@ public sealed class PagesController(IPageReader pages, IContentStore contentStor
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status415UnsupportedMediaType)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetMarkdown(int id, CancellationToken ct)
     {
         var (stored, error) = await LoadStoredBody(id, ct);
@@ -75,14 +79,20 @@ public sealed class PagesController(IPageReader pages, IContentStore contentStor
         }
 
         var text = Encoding.UTF8.GetString(body.Content.Bytes);
-        var cleaned = await cleaner.Clean(new FetchedDocument(body.Copy.Url, body.Copy.ContentType, text), ct);
-        if (cleaned.Markdown is not { } markdown)
+        var rendered = await markdown.Render(new FetchedDocument(body.Copy.Url, body.Copy.ContentType ?? string.Empty, text), ct);
+        if (rendered.IsFailed)
         {
-            return NotFound(new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = cleaned.SkipReason });
+            return MarkdownFailed(rendered);
         }
 
         SetContentHeaders($"page-{id}.md", body);
-        return File(Encoding.UTF8.GetBytes(markdown), "text/markdown; charset=utf-8");
+        return File(Encoding.UTF8.GetBytes(rendered.Value), "text/markdown; charset=utf-8");
+    }
+
+    private ObjectResult MarkdownFailed(ResultBase failure)
+    {
+        var status = failure.HasError<UnsupportedContentError>() ? StatusCodes.Status415UnsupportedMediaType : StatusCodes.Status422UnprocessableEntity;
+        return StatusCode(status, new ProblemDetails { Status = status, Title = failure.Errors[0].Message });
     }
 
     private async Task<(StoredBody? Body, IActionResult? Error)> LoadStoredBody(int id, CancellationToken ct)

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using SamoBot.Core.Content;
 using SamoBot.Core.Crawling;
 using SamoBot.Core.Directives;
 using SamoBot.Core.Indexing;
@@ -21,9 +22,13 @@ public static class CoreServiceCollectionExtensions
             .AddCrawling()
             .AddParsing()
             .AddIndexing()
+            .AddContent()
             .AddJobs()
             .AddSitemaps();
     }
+
+    private static IServiceCollection AddContent(this IServiceCollection services) => services
+        .AddScoped<IMarkdownPipeline, MarkdownPipeline>();
 
     private static IServiceCollection AddCrawling(this IServiceCollection services) => services
         .AddScoped<RobotsGate>()

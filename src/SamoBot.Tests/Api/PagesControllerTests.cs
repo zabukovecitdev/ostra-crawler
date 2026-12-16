@@ -1,8 +1,10 @@
 using FluentAssertions;
+using FluentResults;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SamoBot.Api.Contracts;
 using SamoBot.Api.Controllers;
+using SamoBot.Core.Content;
 using SamoBot.Core.Directives;
 using SamoBot.Core.Domain;
 using SamoBot.Core.Ports;
@@ -34,8 +36,8 @@ public class PagesControllerTests
     }
 
     private static PagesController Controller(
-        string? objectName, FakeContentStore store, FakePageReader? reader = null, FakeContentCleaner? cleaner = null) =>
-        new(reader ?? new FakePageReader(objectName), store, cleaner ?? new FakeContentCleaner())
+        string? objectName, FakeContentStore store, FakePageReader? reader = null, FakeMarkdownPipeline? pipeline = null) =>
+        new(reader ?? new FakePageReader(objectName), store, pipeline ?? new FakeMarkdownPipeline())
     {
         ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
     };
@@ -102,15 +104,15 @@ public class PagesControllerTests
     [Fact]
     public async Task MarkdownOfANoArchivePageIsForbiddenAndNotCleaned()
     {
-        var cleaner = new FakeContentCleaner();
+        var pipeline = new FakeMarkdownPipeline();
         var reader = new FakePageReader("obj", policy: PagePolicy.Default with { Archive = false });
 
-        var result = await Controller("obj", new FakeContentStore(), reader, cleaner).GetMarkdown(7, default);
+        var result = await Controller("obj", new FakeContentStore(), reader, pipeline).GetMarkdown(7, default);
 
         var refused = result.Should().BeOfType<ObjectResult>().Subject;
         refused.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
         refused.Value.Should().BeOfType<ProblemDetails>().Which.Title.Should().Be(PagesController.NoArchiveMessage);
-        cleaner.Calls.Should().BeEmpty();
+        pipeline.Calls.Should().BeEmpty();
     }
 
     [Fact]
@@ -118,15 +120,15 @@ public class PagesControllerTests
     {
         var store = new FakeContentStore();
         store.Put("obj", "<h1>Hi</h1>");
-        var cleaner = new FakeContentCleaner(CleanedContent.Of("# Hi\n"));
-        var controller = Controller("obj", store, cleaner: cleaner);
+        var pipeline = new FakeMarkdownPipeline(Result.Ok("# Hi\n"));
+        var controller = Controller("obj", store, pipeline: pipeline);
 
         var result = await controller.GetMarkdown(7, default);
 
         var file = result.Should().BeOfType<FileContentResult>().Subject;
         file.ContentType.Should().Be("text/markdown; charset=utf-8");
         System.Text.Encoding.UTF8.GetString(file.FileContents).Should().Be("# Hi\n");
-        cleaner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Url = new Uri("https://example.com/page"), Body = "<h1>Hi</h1>" });
+        pipeline.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Url = new Uri("https://example.com/page"), Body = "<h1>Hi</h1>" });
         var headers = controller.Response.Headers;
         headers["X-Content-Type-Options"].ToString().Should().Be("nosniff");
         headers["Content-Security-Policy"].ToString().Should().Be("default-src 'none'; sandbox");
@@ -135,16 +137,31 @@ public class PagesControllerTests
     }
 
     [Fact]
-    public async Task MarkdownOfAPageTheCleanerSkipsIsNotFoundWithTheReason()
+    public async Task MarkdownOfAnUnsupportedTypeIsUnsupportedMediaType()
     {
         var store = new FakeContentStore();
-        store.Put("obj", "<h1>Hi</h1>");
-        var controller = Controller("obj", store, cleaner: new FakeContentCleaner(CleanedContent.Skip("boilerplate only")));
+        store.Put("obj", "%PDF-1.7");
+        var failed = Result.Fail<string>(new UnsupportedContentError("application/pdf"));
+        var controller = Controller("obj", store, pipeline: new FakeMarkdownPipeline(failed));
 
         var result = await controller.GetMarkdown(7, default);
 
-        var missing = result.Should().BeOfType<NotFoundObjectResult>().Subject;
-        missing.Value.Should().BeOfType<ProblemDetails>().Which.Title.Should().Be("boilerplate only");
+        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status415UnsupportedMediaType);
+    }
+
+    [Fact]
+    public async Task MarkdownOfASkippedPageIsUnprocessableWithTheReason()
+    {
+        var store = new FakeContentStore();
+        store.Put("obj", "<h1>Hi</h1>");
+        var failed = Result.Fail<string>(new PageSkippedError("boilerplate only"));
+        var controller = Controller("obj", store, pipeline: new FakeMarkdownPipeline(failed));
+
+        var result = await controller.GetMarkdown(7, default);
+
+        var refused = result.Should().BeOfType<ObjectResult>().Subject;
+        refused.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
+        refused.Value.Should().BeOfType<ProblemDetails>().Which.Title.Should().Be("boilerplate only");
     }
 
     [Fact]
@@ -152,13 +169,13 @@ public class PagesControllerTests
     {
         var store = new FakeContentStore();
         store.Put("obj", new string('a', StoredContent.MaxBytes + 10));
-        var cleaner = new FakeContentCleaner();
-        var controller = Controller("obj", store, cleaner: cleaner);
+        var pipeline = new FakeMarkdownPipeline();
+        var controller = Controller("obj", store, pipeline: pipeline);
 
         await controller.GetMarkdown(7, default);
 
         controller.Response.Headers[StoredContent.TruncatedHeader].ToString().Should().Be("true");
-        cleaner.Calls.Single().Body.Length.Should().Be(StoredContent.MaxBytes);
+        pipeline.Calls.Single().Body.Length.Should().Be(StoredContent.MaxBytes);
     }
 
     [Theory]

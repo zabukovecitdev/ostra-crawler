@@ -28,7 +28,9 @@ public static class AdaptersServiceCollectionExtensions
         .AddCrawlPresets(configuration)
         .AddSingleton<IPageParser, HtmlAgilityPackParser>()
         .AddSingleton<IMarkdownConverter, ReverseMarkdownConverter>()
-        .AddSingleton<IContentCleaner, MarkdownContentCleaner>();
+        .AddSingleton<IDocumentConverter, HtmlDocumentConverter>()
+        .AddSingleton<IDocumentConverter, TextDocumentConverter>()
+        .AddSingleton<IContentCleaner, PassthroughContentCleaner>();
 
     private static IServiceCollection AddPostgresAdapters(this IServiceCollection services) => services
         .AddSingleton<IUrlFrontier, PostgresUrlFrontier>()
