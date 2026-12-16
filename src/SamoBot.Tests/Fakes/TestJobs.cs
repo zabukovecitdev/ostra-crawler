@@ -7,7 +7,7 @@ public static class TestJobs
     public static NewCrawlJob Custom(string? owner, IReadOnlyList<string> seeds, int? maxDepth, int? maxUrls, bool useJsRendering) =>
         new(owner, seeds, useJsRendering, CrawlJob.LegacyMode, new CrawlSettings { MaxDepth = maxDepth, MaxUrls = maxUrls });
 
-    public static CrawlJob From(CrawlSettings settings, CrawlJobStatus status = CrawlJobStatus.Pending, string mode = CrawlJob.LegacyMode, int? sitemapUrls = null)
+    public static CrawlJob From(CrawlSettings settings, CrawlJobStatus status = CrawlJobStatus.Pending, string mode = CrawlJob.LegacyMode)
     {
         var job = new CrawlJob
         {
@@ -17,9 +17,7 @@ public static class TestJobs
             SeedUrls = ["https://a.example/"],
             AllowedHosts = ["a.example"],
             Settings = settings,
-            CreatedAt = TestData.Now,
-            SitemapSeededAt = sitemapUrls is null ? null : TestData.Now,
-            SitemapUrlCount = sitemapUrls
+            CreatedAt = TestData.Now
         };
         Move(job, status);
         return job;

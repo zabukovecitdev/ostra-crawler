@@ -18,8 +18,7 @@ public class HttpTimeoutTests
     {
         FirstByteTimeoutSeconds = 1,
         RequestTimeoutSeconds = requestSeconds,
-        RobotsTimeoutSeconds = 1,
-        SitemapTimeoutSeconds = 1
+        RobotsTimeoutSeconds = 1
     };
 
     private static HttpClient Client(Func<SocketsHttpConnectionContext, CancellationToken, ValueTask<Stream>>? connect = null)
@@ -37,8 +36,6 @@ public class HttpTimeoutTests
         new(client ?? Client(), Options.Create(new ChromeRenderingOptions()), Options.Create(limits ?? Limits()), TestDirectives.Headers, TimeProvider.System);
 
     private static HttpRobotsSource Robots() => new(Client(), Options.Create(Limits()), TimeProvider.System);
-
-    private static HttpSitemapSource Sitemap() => new(Client(), Options.Create(Limits()), TimeProvider.System);
 
     private static ClaimedUrl Url(LoopbackServer server) => TestData.Url($"http://{server.Authority}/page");
 
@@ -153,42 +150,6 @@ public class HttpTimeoutTests
 
         rules.IsAllowed("/private", "SamoBot").Should().BeFalse();
         rules.IsAllowed("/open", "SamoBot").Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task ASitemapFromAServerThatNeverAnswersIsAFailure()
-    {
-        await using var server = LoopbackServer.Silent();
-        var clock = Stopwatch.StartNew();
-
-        var download = await Sitemap().Download($"http://{server.Authority}/s.xml", default);
-
-        download.StatusCode.Should().Be(0);
-        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(4));
-    }
-
-    [Fact]
-    public async Task ASitemapWithASlowDripBodyIsAFailureAtTheDeadline()
-    {
-        await using var server = LoopbackServer.SlowDrip(Drip);
-        var clock = Stopwatch.StartNew();
-
-        var download = await Sitemap().Download($"http://{server.Authority}/s.xml", default);
-
-        download.StatusCode.Should().Be(0);
-        download.Content.Should().BeNull();
-        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(4));
-    }
-
-    [Fact]
-    public async Task ASitemapFromAFastServerIsRead()
-    {
-        await using var server = LoopbackServer.Fast("<urlset/>", "application/xml");
-
-        var download = await Sitemap().Download($"http://{server.Authority}/s.xml", default);
-
-        download.IsSuccess.Should().BeTrue();
-        download.Content.Should().HaveCount(9);
     }
 
     [Fact]

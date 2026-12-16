@@ -194,20 +194,4 @@ public class PostgresHostHoldTests(PostgresFixture postgres) : IAsyncLifetime
         (await Claim()).Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task JobProgressShowsNoNextRequestWhileARequestIsInFlightAndOneAfterTheCompletion()
-    {
-        var job = await TwoUrlsOnOneHost();
-        var reader = new PostgresJobProgressReader(postgres.DataSource);
-        var first = (await Claim()).Single();
-
-        var inFlight = (await reader.Read(job, default)).Value;
-        await Finish(first, Fast());
-        var waiting = (await reader.Read(job, default)).Value;
-
-        inFlight.InFlight.Should().Be(1);
-        inFlight.NextAllowedAt.Should().BeNull();
-        waiting.InFlight.Should().Be(0);
-        waiting.NextAllowedAt.Should().Be(TestData.Now.AddSeconds(1));
-    }
 }

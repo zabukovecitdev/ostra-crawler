@@ -55,7 +55,7 @@ public class PostgresCrawlJobRepositoryTests(PostgresFixture postgres) : IAsyncL
         var id = await Repository().Insert(created, default);
 
         var job = (await Repository().Find(id, default)).Value;
-        (job.Mode, job.Settings).Should().Be(("site", new CrawlSettings { SeedFromSitemap = true, RedirectScope = RedirectScope.WwwVariant }));
+        (job.Mode, job.Settings).Should().Be(("site", new CrawlSettings { RedirectScope = RedirectScope.WwwVariant }));
     }
 
     [Fact]
@@ -67,7 +67,6 @@ public class PostgresCrawlJobRepositoryTests(PostgresFixture postgres) : IAsyncL
             MaxUrls = 77,
             MaxRedirects = 2,
             FollowExternalLinks = true,
-            SeedFromSitemap = true,
             RedirectScope = RedirectScope.AnyHost,
             Result = ResultKind.Page
         };

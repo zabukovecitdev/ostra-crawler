@@ -44,7 +44,7 @@ public sealed class CrawlTools(
         };
         var owner = http.HttpContext?.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         var job = (await starter.Start(request, owner, cancellationToken)).OrThrow();
-        return new CrawlStarted(job.Token, CrawlStatusService.Describe(job, null, CrawlStatusService.SeedingOf(job)).Word);
+        return new CrawlStarted(job.Token, CrawlStatusService.Describe(job, null).Word);
     }
 
     [McpServerTool(Name = "get_crawl_status", ReadOnly = true)]

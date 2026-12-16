@@ -21,7 +21,7 @@ worker and the API (port 5080).
 | `rustfs` | `127.0.0.1:9000`, `127.0.0.1:9001` | S3 API and console |
 | `meilisearch` | `127.0.0.1:7700` | Meilisearch v1.11 |
 | `migrations` | | Runs once; the worker and the API start after it succeeds |
-| `worker` | | The crawl, parse, index, job completion, sitemap and sitemap seeding loops |
+| `worker` | | The crawl, parse, index and job completion loops |
 | `chrome` | | Only with the profile `js` (see [JavaScript rendering](#javascript-rendering)) |
 
 Scripts and agents send the key in the header `X-Api-Key`. Start a crawl with `POST /api/v1/crawls`, poll
@@ -57,20 +57,13 @@ The limits of the server are in `Crawler`:
 The API reads the limits when it creates the job, so set them on the `api` service; `compose.yaml` passes
 `Crawler__MaxUrlsPerJob` to the `api` and the `worker`. The settings are stored on the job, so changing a limit affects new crawls only.
 
-### Sitemap seeding and the upgrade to the crawl modes
-
-A crawl with `SeedFromSitemap` (a job made before ADR 0021) waits for the sitemaps of its hosts. The
-`SiteSeedBatchHandler` loop of the worker does that every second: it requests a sitemap walk for each host the crawl still waits
-for, and adds the sitemap URLs once every host is read, up to the URL limit of the crawl. It seeds one host at a time in chunks of
-5,000 URLs, with a progress row per job and host (`JobSeedHosts`). The API takes no part, so a worker must be running for such a
-crawl to leave `discovering`. A sitemap that was read within 24 hours is reused; a host whose walk gave up
-counts as having no sitemap. See [ADR 0008](adr/0008-sitemaps.md).
+### Upgrading
 
 Migration `031_AddCrawlModes` drops the old `MaxDepth` and `MaxUrls` columns of `CrawlJobs`, which a worker of the previous version
-still reads. **Stop the workers before migrating** (`docker compose stop worker`, run the migrations, start the new worker). The
-API of the previous version cannot create crawls after it. Migration `032_AddSitemapUrlsHostIdIndex` builds an index
-`CONCURRENTLY`, so crawling continues while it runs. A database that ran an earlier build of 031, 032 or 033 from the branch of
-this feature needs a reset (ADR 0018, Migration).
+still reads. Migration `035_DropSitemapTables` drops the sitemap tables ([ADR 0022](adr/0022-remove-sitemaps.md)); it cannot be
+reversed, so take a backup first and let running `site` crawls finish before you deploy: after it nothing seeds them from a sitemap.
+**Stop the workers before migrating** (`docker compose stop worker`, run the migrations, start the new worker). Migration
+`032_AddSitemapUrlsHostIdIndex` builds an index `CONCURRENTLY`, so crawling continues while it runs.
 
 ## Security settings
 

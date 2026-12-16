@@ -17,8 +17,6 @@ public sealed class CrawlJob
     public string Mode { get; init; } = LegacyMode;
     public CrawlSettings Settings { get; init; } = new();
     public Guid Token { get; init; }
-    public DateTimeOffset? SitemapSeededAt { get; init; }
-    public int? SitemapUrlCount { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
 
     public CrawlJobStatus Status { get; private set; } = CrawlJobStatus.Pending;

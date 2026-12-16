@@ -61,7 +61,7 @@ public class CrawlsControllerTests
         await _controller.Create(Request());
 
         var job = _jobs.Saved.Should().ContainSingle().Subject;
-        (job.Mode, job.Settings.MaxDepth, job.Settings.SeedFromSitemap).Should().Be(("page", 0, false));
+        (job.Mode, job.Settings.MaxDepth).Should().Be(("page", 0));
     }
 
     [Theory]

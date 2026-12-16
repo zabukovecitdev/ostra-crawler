@@ -18,6 +18,5 @@ public class JobSettingsSqlTests(PostgresFixture postgres)
 
         (await ReadFromEmptySettings<int?>(JobSettingsSql.MaxUrls)).Should().Be(defaults.MaxUrls);
         (await ReadFromEmptySettings<bool>(JobSettingsSql.FollowExternalLinks)).Should().Be(defaults.FollowExternalLinks);
-        (await ReadFromEmptySettings<bool>(JobSettingsSql.SeedFromSitemap)).Should().Be(defaults.SeedFromSitemap);
     }
 }

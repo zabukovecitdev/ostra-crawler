@@ -25,8 +25,6 @@ rendering is a per-crawl switch (`renderJs`).
    |  parse loop <-- RustFS, adds links to the frontier   |
    |  index loop --> Meilisearch                          |
    |  completion loop (marks finished jobs)               |
-   |  sitemap loop (sitemaps of finished jobs' hosts)     |
-   |  seeding loop (sitemap URLs into waiting crawls)     |
    +------------------------------------------------------+
 ```
 

@@ -68,7 +68,6 @@ propagates. A value of 0 turns a limit off.
 | `FirstByteTimeoutSeconds` | 10 | From sending the request until the headers arrive |
 | `RequestTimeoutSeconds` | 20 | A page request in total, body included |
 | `RobotsTimeoutSeconds` | 10 | Each robots.txt attempt (https, then http), body included |
-| `SitemapTimeoutSeconds` | 30 | Each sitemap file, body included |
 
 The browser: `ChromeRendering:DefaultTimeoutMs` (default 30000) limits the navigation and every page call, and
 `ChromeRendering:TotalTimeoutMs` (default 45000) caps the whole render. A Playwright timeout also gives status 0, `timeout`.

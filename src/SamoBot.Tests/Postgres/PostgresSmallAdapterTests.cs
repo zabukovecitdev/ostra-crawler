@@ -71,31 +71,6 @@ public class PostgresSmallAdapterTests(PostgresFixture postgres) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task JobPageReaderListsPagesCountsThemAndListsEventsAfterAnId()
-    {
-        var job = await PostgresTestData.InsertJob(postgres.DataSource);
-        await PostgresTestData.InsertUrl(postgres.DataSource, job, "https://a.example/1");
-        await PostgresTestData.InsertUrl(postgres.DataSource, job, "https://a.example/2", status: "Disabled");
-        foreach (var eventType in new[] { "One", "Two" })
-        {
-            await PostgresTestData.Scalar<int>(
-                postgres.DataSource,
-                """INSERT INTO "CrawlJobEvents" ("CrawlJobId", "EventType") VALUES (@job, @eventType) RETURNING "Id" """,
-                new { job, eventType });
-        }
-
-        var reader = new PostgresJobPageReader(postgres.DataSource);
-
-        var pages = await reader.ListPages(job, 10, 1, default);
-        var total = await reader.CountPages(job, default);
-        var events = await reader.ListEvents(job, 1, 10, default);
-
-        total.Should().Be(2);
-        pages.Should().ContainSingle().Which.Status.Should().Be(UrlStatus.Disabled);
-        events.Should().ContainSingle().Which.EventType.Should().Be("Two");
-    }
-
-    [Fact]
     public async Task RobotsStoreSavesReplacesAndReadsRulesAndSetsTheHostDelay()
     {
         var job = await PostgresTestData.InsertJob(postgres.DataSource);

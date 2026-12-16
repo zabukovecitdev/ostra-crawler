@@ -2,7 +2,6 @@ using Dapper;
 using Npgsql;
 using SamoBot.Core.Domain;
 using SamoBot.Core.Ports;
-using SamoBot.Core.Sitemaps;
 
 namespace SamoBot.Adapters.Postgres;
 
@@ -79,15 +78,9 @@ public sealed class PostgresUrlFrontier(NpgsqlDataSource dataSource, TimeProvide
         """;
 
     private const string AllowHostSql = $"""
-        WITH allowed AS (
-            UPDATE "{TableNames.CrawlJobs}" j
-            SET "AllowedHosts" = (j."AllowedHosts"::jsonb || to_jsonb(@Host::text))::text
-            WHERE j."Id" = @JobId AND NOT jsonb_exists(j."AllowedHosts"::jsonb, @Host)
-            RETURNING {JobSettingsSql.SeedFromSitemap} AS "SeedFromSitemap"
-        )
-        INSERT INTO "{TableNames.SitemapRequests}" AS r ("Host", "RequestedAt")
-        SELECT @Host, @Now FROM allowed WHERE "SeedFromSitemap"
-        {SeedSql.RequestOnConflict}
+        UPDATE "{TableNames.CrawlJobs}" j
+        SET "AllowedHosts" = (j."AllowedHosts"::jsonb || to_jsonb(@Host::text))::text
+        WHERE j."Id" = @JobId AND NOT jsonb_exists(j."AllowedHosts"::jsonb, @Host)
         """;
 
     private const string RequeueSql = $"""
@@ -143,7 +136,7 @@ public sealed class PostgresUrlFrontier(NpgsqlDataSource dataSource, TimeProvide
 
         if (update.AllowedHost is not null)
         {
-            var parameters = new { JobId = url.CrawlJobId, Host = update.AllowedHost, Now = now, FreshAfter = now - SiteSeeder.FreshFor };
+            var parameters = new { JobId = url.CrawlJobId, Host = update.AllowedHost };
             var command = new CommandDefinition(AllowHostSql, parameters, transaction, cancellationToken: ct);
             await connection.ExecuteAsync(command);
         }

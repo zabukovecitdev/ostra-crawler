@@ -34,7 +34,6 @@ section "Timeouts" of [architecture.md](../architecture.md#timeouts) lists the s
 | `FirstByteTimeoutSeconds` | 10 | from sending the request until the headers arrive | off |
 | `RequestTimeoutSeconds` | 20 | a whole page request, body included | off |
 | `RobotsTimeoutSeconds` | 10 | each robots.txt attempt (https, then http), body included | |
-| `SitemapTimeoutSeconds` | 30 | each sitemap file, body included | |
 
 | Setting (`ChromeRendering:`) | Default | Covers |
 |---|---|---|

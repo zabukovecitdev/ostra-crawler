@@ -13,7 +13,6 @@ public sealed class PostgresCrawlJobRepository(NpgsqlDataSource dataSource) : IC
 {
     private const string Columns = $"""
         j."Id", j."OwnerUserId", j."SeedUrls", j."AllowedHosts", j."UseJsRendering", j."Mode", j."Settings", j."Token",
-        {SeedSql.SeededAt} AS "SitemapSeededAt", {SeedSql.UrlCount} AS "SitemapUrlCount",
         j."CreatedAt", j."Status", j."UpdatedAt", j."StartedAt", j."CompletedAt"
         """;
 
@@ -65,7 +64,6 @@ public sealed class PostgresCrawlJobRepository(NpgsqlDataSource dataSource) : IC
         UPDATE "{TableNames.CrawlJobs}" j
         SET "Status" = 'Completed', "CompletedAt" = @Now, "UpdatedAt" = @Now
         WHERE j."Status" = 'Running'
-          AND (NOT {JobSettingsSql.SeedFromSitemap} OR {SeedSql.AllowedHostsSeeded})
           AND NOT EXISTS (
               SELECT 1 FROM "{TableNames.DiscoveredUrls}" u
               WHERE u."CrawlJobId" = j."Id"
