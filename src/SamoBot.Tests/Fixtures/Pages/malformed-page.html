@@ -1,0 +1,8 @@
+<html><head><title>Broken &amp; unclosed</title>
+<style>p { color: red }</style>
+<body>
+<div><p>First paragraph without closing tags
+<p>Second paragraph with <b>bold <i>nested</b> wrongly</i>
+<table><tr><td>cell one<td>cell two</table>
+<script>if (a < b && c > d) { document.write("</p>MALFORMED-SCRIPT-LEAK"); }</script>
+<p>Last paragraph &lt;not a tag&gt;

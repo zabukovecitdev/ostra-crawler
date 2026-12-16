@@ -29,7 +29,7 @@ public sealed class CrawlsController(
         }
 
         var created = await service.CreateAndStart(input.Value, ct);
-        return created.IsFailed ? JobActionResults.Failed(created.Errors) : Started(created.Value);
+        return created.IsFailed ? created.ToProblem() : Started(created.Value);
     }
 
     private AcceptedAtActionResult Started(CrawlJob job)
