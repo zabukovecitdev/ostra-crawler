@@ -49,7 +49,7 @@ public class PostgresSiteSeedingTests(PostgresFixture postgres) : IAsyncLifetime
         postgres.DataSource, """SELECT count(*)::int FROM "DiscoveredUrls" WHERE "CrawlJobId" = @jobId""", new { jobId });
 
     private async Task<CrawlJob> Reloaded(int jobId) =>
-        (await new PostgresCrawlJobRepository(postgres.DataSource).Find(jobId, default))!;
+        (await new PostgresCrawlJobRepository(postgres.DataSource).Find(jobId, default)).Value;
 
     private PostgresSiteSeedStore SeedsHookedBy(Action onRead) => new(postgres.DataSource, new HookedTimeProvider(TestData.Now, onRead));
 

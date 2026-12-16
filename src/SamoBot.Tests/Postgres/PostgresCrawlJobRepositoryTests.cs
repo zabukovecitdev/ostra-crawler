@@ -25,10 +25,9 @@ public class PostgresCrawlJobRepositoryTests(PostgresFixture postgres) : IAsyncL
     {
         var id = await Repository().Insert(NewJob(), default);
 
-        var job = await Repository().Find(id, default);
+        var job = (await Repository().Find(id, default)).Value;
 
-        job.Should().NotBeNull();
-        job!.Id.Should().Be(id);
+        job.Id.Should().Be(id);
         job.OwnerUserId.Should().Be("owner-1");
         job.SeedUrls.Should().Equal("https://a.example/", "https://b.example/x");
         job.AllowedHosts.Should().Equal("a.example", "b.example");
@@ -44,7 +43,7 @@ public class PostgresCrawlJobRepositoryTests(PostgresFixture postgres) : IAsyncL
 
         var id = await Repository().Insert(created, default);
 
-        var job = (await Repository().Find(id, default))!;
+        var job = (await Repository().Find(id, default)).Value;
         (job.Mode, job.Settings.FollowExternalLinks, job.Token).Should().Be(("spider", true, created.Token));
     }
 
@@ -55,7 +54,7 @@ public class PostgresCrawlJobRepositoryTests(PostgresFixture postgres) : IAsyncL
 
         var id = await Repository().Insert(created, default);
 
-        var job = (await Repository().Find(id, default))!;
+        var job = (await Repository().Find(id, default)).Value;
         (job.Mode, job.Settings).Should().Be(("site", new CrawlSettings { SeedFromSitemap = true, RedirectScope = RedirectScope.WwwVariant }));
     }
 
@@ -76,7 +75,7 @@ public class PostgresCrawlJobRepositoryTests(PostgresFixture postgres) : IAsyncL
 
         var id = await Repository().Insert(created, default);
 
-        (await Repository().Find(id, default))!.Settings.Should().Be(settings);
+        (await Repository().Find(id, default)).Value.Settings.Should().Be(settings);
         var json = await PostgresTestData.Scalar<string>(postgres.DataSource, """SELECT "Settings"::text FROM "CrawlJobs" WHERE "Id" = @id""", new { id });
         json.Should().Contain("\"redirectScope\": \"AnyHost\"").And.Contain("\"result\": \"Page\"");
     }
@@ -88,27 +87,27 @@ public class PostgresCrawlJobRepositoryTests(PostgresFixture postgres) : IAsyncL
         var created = NewJob();
         var id = await Repository().Insert(created, default);
 
-        var job = await Repository().FindByToken(created.Token, default);
+        var job = (await Repository().FindByToken(created.Token, default)).Value;
 
-        job!.Id.Should().Be(id).And.NotBe(other);
+        job.Id.Should().Be(id).And.NotBe(other);
     }
 
     [Fact]
     public async Task FindByTokenOfAnUnknownTokenReturnsNull()
     {
-        (await Repository().FindByToken(Guid.NewGuid(), default)).Should().BeNull();
+        (await Repository().FindByToken(Guid.NewGuid(), default)).IsFailed.Should().BeTrue();
     }
 
     [Fact]
     public async Task SaveStoresTheTransitionsOfALoadedJob()
     {
         var id = await Repository().Insert(NewJob(), default);
-        var job = (await Repository().Find(id, default))!;
+        var job = (await Repository().Find(id, default)).Value;
 
         job.Start(TestData.Now.AddMinutes(5)).IsSuccess.Should().BeTrue();
         await Repository().Save(job, default);
 
-        var reloaded = (await Repository().Find(id, default))!;
+        var reloaded = (await Repository().Find(id, default)).Value;
         reloaded.Status.Should().Be(CrawlJobStatus.Running);
         reloaded.StartedAt.Should().Be(TestData.Now.AddMinutes(5));
         reloaded.UpdatedAt.Should().Be(TestData.Now.AddMinutes(5));
@@ -117,7 +116,7 @@ public class PostgresCrawlJobRepositoryTests(PostgresFixture postgres) : IAsyncL
     [Fact]
     public async Task GetOfAMissingJobReturnsNull()
     {
-        (await Repository().Find(999, default)).Should().BeNull();
+        (await Repository().Find(999, default)).IsFailed.Should().BeTrue();
     }
 
     [Fact]

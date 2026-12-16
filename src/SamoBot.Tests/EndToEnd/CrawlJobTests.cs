@@ -71,7 +71,7 @@ public class CrawlJobTests(PostgresFixture postgres, InfrastructureFixture infra
         while (DateTime.UtcNow < deadline)
         {
             var worked = await RunHandlersOnce(provider);
-            if ((await jobs.Find(jobId, default))!.Status == CrawlJobStatus.Completed)
+            if ((await jobs.Find(jobId, default)).Value.Status == CrawlJobStatus.Completed)
             {
                 return;
             }

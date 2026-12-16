@@ -35,7 +35,7 @@ public class PostgresJobProgressReaderTests(PostgresFixture postgres) : IAsyncLi
     }
 
     [Fact]
-    public async Task ReadReturnsNullForAMissingJob() => (await Reader.Read(999, default)).Should().BeNull();
+    public async Task ReadReturnsNullForAMissingJob() => (await Reader.Read(999, default)).IsFailed.Should().BeTrue();
 
     [Fact]
     public async Task ReadCountsFrontierStatesAndFetchStatistics()
@@ -49,7 +49,7 @@ public class PostgresJobProgressReaderTests(PostgresFixture postgres) : IAsyncLi
         await PostgresTestData.InsertUrl(postgres.DataSource, job, "https://a.example/waiting");
         await PostgresTestData.InsertUrl(postgres.DataSource, job, "https://a.example/leased", status: "InFlight", depth: 2);
 
-        var data = (await Reader.Read(job, default))!;
+        var data = (await Reader.Read(job, default)).Value;
 
         data.Status.Should().Be("Running");
         data.MaxUrls.Should().Be(50);
@@ -72,7 +72,7 @@ public class PostgresJobProgressReaderTests(PostgresFixture postgres) : IAsyncLi
         await Fetched(job, "https://a.example/ok", 200, 100);
         await Fetched(job, "https://a.example/blocked", 0, 0, "Disabled", "blocked-address");
 
-        var data = (await Reader.Read(job, default))!;
+        var data = (await Reader.Read(job, default)).Value;
 
         data.Failed.Should().Be(0);
         data.Crawled.Should().Be(1);
@@ -87,7 +87,7 @@ public class PostgresJobProgressReaderTests(PostgresFixture postgres) : IAsyncLi
         var job = await PostgresTestData.InsertJob(postgres.DataSource);
         await PostgresTestData.InsertUrl(postgres.DataSource, job, "https://a.example/");
 
-        var withoutRobots = (await Reader.Read(job, default))!;
+        var withoutRobots = (await Reader.Read(job, default)).Value;
         await PostgresTestData.Scalar<int>(
             postgres.DataSource,
             """
@@ -96,13 +96,13 @@ public class PostgresJobProgressReaderTests(PostgresFixture postgres) : IAsyncLi
             """);
         await PostgresTestData.Scalar<int>(
             postgres.DataSource, """UPDATE "Hosts" SET "CrawlDelayMs" = 4000 WHERE "Host" = 'a.example' RETURNING 1""");
-        var withRobots = (await Reader.Read(job, default))!;
+        var withRobots = (await Reader.Read(job, default)).Value;
 
         (withoutRobots.CrawlDelayMs, withoutRobots.DelayFromRobots).Should().Be((1000, false));
         (withRobots.CrawlDelayMs, withRobots.DelayFromRobots, withRobots.DelayIsAdaptive).Should().Be((4000, true, false));
         await PostgresTestData.Scalar<int>(
             postgres.DataSource, """UPDATE "Hosts" SET "LastDelayMs" = 9000 WHERE "Host" = 'a.example' RETURNING 1""");
-        var adaptive = (await Reader.Read(job, default))!;
+        var adaptive = (await Reader.Read(job, default)).Value;
         (adaptive.CrawlDelayMs, adaptive.DelayIsAdaptive).Should().Be((9000, true));
         withRobots.NextAllowedAt.Should().NotBeNull();
     }
@@ -114,7 +114,7 @@ public class PostgresJobProgressReaderTests(PostgresFixture postgres) : IAsyncLi
         var other = await PostgresTestData.InsertJob(postgres.DataSource);
         await Fetched(other, "https://a.example/elsewhere", 200, 10);
 
-        var data = (await Reader.Read(job, default))!;
+        var data = (await Reader.Read(job, default)).Value;
 
         (data.Crawled, data.Fetches, data.Queued).Should().Be((0, 0, 0));
         data.AvgResponseMs.Should().BeNull();

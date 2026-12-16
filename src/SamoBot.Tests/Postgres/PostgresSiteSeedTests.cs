@@ -56,7 +56,7 @@ public class PostgresSiteSeedTests(PostgresFixture postgres) : IAsyncLifetime
     private Task<IReadOnlyList<int>> Finished() => new PostgresCrawlJobRepository(postgres.DataSource).CompleteFinishedJobs(TestData.Now, default);
 
     private async Task<CrawlJob> Reloaded(int jobId) =>
-        (await new PostgresCrawlJobRepository(postgres.DataSource).Find(jobId, default))!;
+        (await new PostgresCrawlJobRepository(postgres.DataSource).Find(jobId, default)).Value;
 
     [Fact]
     public async Task SeedReadyInsertsTheSitemapUrlsAsDepthZeroAndMarksTheJobSeeded()

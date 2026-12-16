@@ -19,11 +19,13 @@ public sealed class CrawlStatusController(ICrawlJobRepository jobs, IJobLinkRead
     [HttpGet("{token:guid}")]
     public async Task<IActionResult> Get(Guid token, CancellationToken ct = default)
     {
-        var job = await jobs.FindByToken(token, ct);
-        if (job is null)
+        var found = await jobs.FindByToken(token, ct);
+        if (found.IsFailed)
         {
-            return NotFound();
+            return found.ToProblem();
         }
+
+        var job = found.Value;
 
         var summaries = await links.Summarize([job.Id], ct);
         var pageLink = await links.FinalLink(job, ct);
