@@ -39,7 +39,7 @@ public class PostgresSitemapQueueTests(PostgresFixture postgres) : IAsyncLifetim
     private async Task<SitemapClaim> Claim(string host = Host)
     {
         await Store.Enqueue(host, default);
-        return (await Store.ClaimNext(Lease, default))!;
+        return (await Store.ClaimNext(Lease, default)).Value;
     }
 
     private Task<int> Count(string table) => PostgresTestData.Scalar<int>(postgres.DataSource, $"""SELECT count(*)::int FROM "{table}" """);
@@ -54,12 +54,12 @@ public class PostgresSitemapQueueTests(PostgresFixture postgres) : IAsyncLifetim
         _time.Advance(TimeSpan.FromSeconds(1));
         await Store.Enqueue(Host, default);
 
-        (await Store.Complete(claim, Found(), default)).Should().BeTrue();
+        (await Store.Complete(claim, Found(), default)).IsSuccess.Should().BeTrue();
 
         var completedAt = await PostgresTestData.Scalar<DateTimeOffset?>(
             postgres.DataSource, """SELECT "CompletedAt" FROM "SitemapRequests" WHERE "Host" = 'a.example'""");
         completedAt.Should().BeNull();
-        (await Store.ClaimNext(Lease, default))!.Host.Should().Be(Host);
+        (await Store.ClaimNext(Lease, default)).Value.Host.Should().Be(Host);
     }
 
     [Fact]
@@ -67,11 +67,11 @@ public class PostgresSitemapQueueTests(PostgresFixture postgres) : IAsyncLifetim
     {
         var first = await Claim();
         _time.Advance(Lease + TimeSpan.FromSeconds(1));
-        var second = (await Store.ClaimNext(Lease, default))!;
+        var second = (await Store.ClaimNext(Lease, default)).Value;
 
-        (await Store.Complete(first, Found(), default)).Should().BeFalse();
+        (await Store.Complete(first, Found(), default)).IsFailed.Should().BeTrue();
         (await Count("SitemapFiles")).Should().Be(0);
-        (await Store.Complete(second, Found(), default)).Should().BeTrue();
+        (await Store.Complete(second, Found(), default)).IsSuccess.Should().BeTrue();
         (await Count("SitemapFiles")).Should().Be(1);
         (await Count("SitemapUrls")).Should().Be(1);
     }
@@ -97,12 +97,12 @@ public class PostgresSitemapQueueTests(PostgresFixture postgres) : IAsyncLifetim
         await Store.Enqueue(Host, default);
         for (var attempt = 1; attempt <= SitemapBatchHandler.MaxAttempts; attempt++)
         {
-            (await Store.ClaimNext(Lease, default)).Should().NotBeNull();
+            (await Store.ClaimNext(Lease, default)).IsSuccess.Should().BeTrue();
             (await Attempts()).Should().Be(attempt);
             _time.Advance(Lease + TimeSpan.FromSeconds(1));
         }
 
-        (await Store.ClaimNext(Lease, default)).Should().BeNull();
+        (await Store.ClaimNext(Lease, default)).IsFailed.Should().BeTrue();
     }
 
     [Fact]
@@ -118,11 +118,11 @@ public class PostgresSitemapQueueTests(PostgresFixture postgres) : IAsyncLifetim
         }
 
         await Store.EnqueueFinishedHosts(SitemapBatchHandler.RefreshAfter, default);
-        (await Store.ClaimNext(Lease, default)).Should().BeNull();
+        (await Store.ClaimNext(Lease, default)).IsFailed.Should().BeTrue();
         _time.Advance(SitemapBatchHandler.RefreshAfter + TimeSpan.FromDays(1));
         await Store.EnqueueFinishedHosts(SitemapBatchHandler.RefreshAfter, default);
 
-        (await Store.ClaimNext(Lease, default))!.Host.Should().Be(Host);
+        (await Store.ClaimNext(Lease, default)).Value.Host.Should().Be(Host);
         (await Attempts()).Should().Be(1);
     }
 
@@ -149,7 +149,7 @@ public class PostgresSitemapQueueTests(PostgresFixture postgres) : IAsyncLifetim
         host.Length.Should().Be(253);
         loc.Length.Should().Be(SitemapLimits.MaxLocBytes);
 
-        (await Store.Complete(await Claim(host), Found(host, loc), default)).Should().BeTrue();
+        (await Store.Complete(await Claim(host), Found(host, loc), default)).IsSuccess.Should().BeTrue();
 
         (await Count("SitemapUrls")).Should().Be(1);
     }
@@ -162,8 +162,8 @@ public class PostgresSitemapQueueTests(PostgresFixture postgres) : IAsyncLifetim
         await Store.Enqueue(Host, default);
         await PostgresTestData.InsertModeJob(postgres.DataSource, "site", """["a.example"]""", new CrawlSettings { SeedFromSitemap = true });
 
-        (await Store.ClaimNext(Lease, default))!.Host.Should().Be(Host);
-        (await Store.ClaimNext(Lease, default))!.Host.Should().Be("old.example");
+        (await Store.ClaimNext(Lease, default)).Value.Host.Should().Be(Host);
+        (await Store.ClaimNext(Lease, default)).Value.Host.Should().Be("old.example");
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public class PostgresSitemapQueueTests(PostgresFixture postgres) : IAsyncLifetim
         await PostgresTestData.Scalar<int>(
             postgres.DataSource, """INSERT INTO "JobSeedHosts" ("JobId", "Host", "SeededAt") VALUES (@seeded, 'a.example', @now) RETURNING 1""", new { seeded, now = TestData.Now });
 
-        (await Store.ClaimNext(Lease, default))!.Host.Should().Be("old.example");
+        (await Store.ClaimNext(Lease, default)).Value.Host.Should().Be("old.example");
     }
 
     [Fact]
@@ -189,7 +189,7 @@ public class PostgresSitemapQueueTests(PostgresFixture postgres) : IAsyncLifetim
         await Store.Release(claim, default);
 
         (await Attempts()).Should().Be(0);
-        (await Store.ClaimNext(Lease, default))!.Host.Should().Be(Host);
+        (await Store.ClaimNext(Lease, default)).Value.Host.Should().Be(Host);
     }
 
     [Fact]
@@ -200,9 +200,9 @@ public class PostgresSitemapQueueTests(PostgresFixture postgres) : IAsyncLifetim
         await Store.RetryLater(claim, TimeSpan.FromMinutes(1), default);
 
         (await Attempts()).Should().Be(1);
-        (await Store.ClaimNext(Lease, default)).Should().BeNull();
+        (await Store.ClaimNext(Lease, default)).IsFailed.Should().BeTrue();
         _time.Advance(TimeSpan.FromMinutes(1) + TimeSpan.FromSeconds(1));
-        (await Store.ClaimNext(Lease, default))!.Host.Should().Be(Host);
+        (await Store.ClaimNext(Lease, default)).Value.Host.Should().Be(Host);
         (await Attempts()).Should().Be(2);
     }
 
@@ -211,11 +211,11 @@ public class PostgresSitemapQueueTests(PostgresFixture postgres) : IAsyncLifetim
     {
         var first = await Claim();
         _time.Advance(Lease + TimeSpan.FromSeconds(1));
-        var second = (await Store.ClaimNext(Lease, default))!;
+        var second = (await Store.ClaimNext(Lease, default)).Value;
 
         await Store.Release(first, default);
 
-        (await Store.Complete(second, Found(), default)).Should().BeTrue();
+        (await Store.Complete(second, Found(), default)).IsSuccess.Should().BeTrue();
     }
 
     [Fact]

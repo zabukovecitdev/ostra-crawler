@@ -1,3 +1,4 @@
+using FluentResults;
 using SamoBot.Core.Domain;
 
 namespace SamoBot.Core.Ports;
@@ -10,7 +11,7 @@ public interface ISitemapStore
 
     Task RequestWaitingHosts(TimeSpan maxAge, CancellationToken ct);
 
-    Task<SitemapClaim?> ClaimNext(TimeSpan lease, CancellationToken ct);
+    Task<Result<SitemapClaim>> ClaimNext(TimeSpan lease, CancellationToken ct);
 
     Task Release(SitemapClaim claim, CancellationToken ct);
 
@@ -18,5 +19,5 @@ public interface ISitemapStore
 
     Task<TimeSpan> ReserveFetchSlot(string host, CancellationToken ct);
 
-    Task<bool> Complete(SitemapClaim claim, SitemapWalkResult result, CancellationToken ct);
+    Task<Result> Complete(SitemapClaim claim, SitemapWalkResult result, CancellationToken ct);
 }

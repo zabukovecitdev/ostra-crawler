@@ -33,11 +33,11 @@ public class PostgresSitemapTests(PostgresFixture postgres) : IAsyncLifetime
     private async Task<SitemapClaim> Claim()
     {
         await Store.Enqueue(Host, default);
-        return (await Store.ClaimNext(Lease, default))!;
+        return (await Store.ClaimNext(Lease, default)).Value;
     }
 
     private async Task Finish(params SitemapFileContent[] files) =>
-        (await Store.Complete(await Claim(), new SitemapWalkResult(files, false), default)).Should().BeTrue();
+        (await Store.Complete(await Claim(), new SitemapWalkResult(files, false), default)).IsSuccess.Should().BeTrue();
 
     private static SitemapEntry Entry(string path) => new($"https://a.example/{path}", $"https://a.example/{path}", null);
 
@@ -131,20 +131,20 @@ public class PostgresSitemapTests(PostgresFixture postgres) : IAsyncLifetime
         _time.Advance(TimeSpan.FromMinutes(6));
         var again = await Store.ClaimNext(TimeSpan.FromMinutes(5), default);
 
-        (first?.Host, second?.Host, none, again?.Host).Should().Be(("b.example", "c.example", null, "b.example"));
+        (first.Value.Host, second.Value.Host, none.IsFailed, again.Value.Host).Should().Be(("b.example", "c.example", true, "b.example"));
     }
 
     [Fact]
     public async Task CompleteFinishesTheQueueRowSoItIsNotClaimedAgain()
     {
         await Store.Enqueue(Host, default);
-        var claim = await Store.ClaimNext(TimeSpan.FromMinutes(5), default);
-        claim!.Host.Should().Be(Host);
+        var claim = (await Store.ClaimNext(TimeSpan.FromMinutes(5), default)).Value;
+        claim.Host.Should().Be(Host);
 
         await Store.Complete(claim, new SitemapWalkResult([], false), default);
         _time.Advance(TimeSpan.FromHours(1));
 
-        (await Store.ClaimNext(TimeSpan.FromMinutes(5), default)).Should().BeNull();
+        (await Store.ClaimNext(TimeSpan.FromMinutes(5), default)).IsFailed.Should().BeTrue();
     }
 
     [Fact]
@@ -156,16 +156,16 @@ public class PostgresSitemapTests(PostgresFixture postgres) : IAsyncLifetime
         await PostgresTestData.InsertUrl(postgres.DataSource, running, "https://b.example/x");
 
         await Store.EnqueueFinishedHosts(TimeSpan.FromDays(7), default);
-        var claim = await Store.ClaimNext(TimeSpan.FromMinutes(5), default);
-        claim!.Host.Should().Be(Host);
-        (await Store.ClaimNext(TimeSpan.FromMinutes(5), default)).Should().BeNull();
+        var claim = (await Store.ClaimNext(TimeSpan.FromMinutes(5), default)).Value;
+        claim.Host.Should().Be(Host);
+        (await Store.ClaimNext(TimeSpan.FromMinutes(5), default)).IsFailed.Should().BeTrue();
         await Store.Complete(claim, new SitemapWalkResult([], false), default);
 
         await Store.EnqueueFinishedHosts(TimeSpan.FromDays(7), default);
-        (await Store.ClaimNext(TimeSpan.FromMinutes(5), default)).Should().BeNull();
+        (await Store.ClaimNext(TimeSpan.FromMinutes(5), default)).IsFailed.Should().BeTrue();
         _time.Advance(TimeSpan.FromDays(8));
         await Store.EnqueueFinishedHosts(TimeSpan.FromDays(7), default);
-        (await Store.ClaimNext(TimeSpan.FromMinutes(5), default))!.Host.Should().Be(Host);
+        (await Store.ClaimNext(TimeSpan.FromMinutes(5), default)).Value.Host.Should().Be(Host);
     }
 
     [Fact]

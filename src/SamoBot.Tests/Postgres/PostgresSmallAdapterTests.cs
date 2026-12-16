@@ -83,10 +83,10 @@ public class PostgresSmallAdapterTests(PostgresFixture postgres) : IAsyncLifetim
         await store.Save(new RobotsRules("a.example", "User-agent: *\nDisallow: /x\n", TestData.Now, TestData.Now.AddDays(1)), default);
         await store.Save(new RobotsRules("a.example", "User-agent: *\nCrawl-delay: 3\n", TestData.Now, TestData.Now.AddDays(2)), default);
 
-        var rules = await store.Find("a.example", default);
-        rules!.CrawlDelay.Should().Be(TimeSpan.FromSeconds(3));
+        var rules = (await store.Find("a.example", default)).Value;
+        rules.CrawlDelay.Should().Be(TimeSpan.FromSeconds(3));
         rules.ExpiresAt.Should().Be(TestData.Now.AddDays(2));
-        (await store.Find("missing.example", default)).Should().BeNull();
+        (await store.Find("missing.example", default)).IsFailed.Should().BeTrue();
         var delay = await PostgresTestData.Scalar<int>(postgres.DataSource, """SELECT "CrawlDelayMs" FROM "Hosts" WHERE "Host" = 'a.example'""");
         delay.Should().Be(3000);
     }

@@ -67,7 +67,7 @@ public class PostgresNewPresetTests(PostgresFixture postgres) : IAsyncLifetime
     private async Task Walked(int count)
     {
         await Sitemaps.Enqueue(Host, default);
-        var claim = (await Sitemaps.ClaimNext(Lease, default))!;
+        var claim = (await Sitemaps.ClaimNext(Lease, default)).Value;
         var entries = Enumerable.Range(0, count).Select(i => new SitemapEntry($"https://{Host}/p{i}", $"https://{Host}/p{i}", null)).ToList();
         var file = new SitemapFile(Host, $"https://{Host}/s.xml", null, SitemapKind.UrlSet, count, TestData.Now);
         await Sitemaps.Complete(claim, new SitemapWalkResult([new SitemapFileContent(file, entries)], false), default);

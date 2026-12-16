@@ -1,3 +1,5 @@
+using FluentResults;
+using SamoBot.Core.Sitemaps;
 using SamoBot.Core.Domain;
 using SamoBot.Core.Ports;
 
@@ -44,8 +46,10 @@ public sealed class FakeSitemapStore : ISitemapStore
 
     public Task Enqueue(string host, CancellationToken ct) => Task.CompletedTask;
 
-    public Task<SitemapClaim?> ClaimNext(TimeSpan lease, CancellationToken ct) =>
-        Task.FromResult(Claims.TryDequeue(out var host) ? new SitemapClaim(host, TestData.Now, TestData.Now + lease) : null);
+    public Task<Result<SitemapClaim>> ClaimNext(TimeSpan lease, CancellationToken ct) =>
+        Task.FromResult(Claims.TryDequeue(out var host)
+            ? Result.Ok(new SitemapClaim(host, TestData.Now, TestData.Now + lease))
+            : Result.Fail<SitemapClaim>(new NoSitemapDueError()));
 
     public Task<TimeSpan> ReserveFetchSlot(string host, CancellationToken ct)
     {
@@ -53,7 +57,7 @@ public sealed class FakeSitemapStore : ISitemapStore
         return Task.FromResult(Wait);
     }
 
-    public Task<bool> Complete(SitemapClaim claim, SitemapWalkResult result, CancellationToken ct)
+    public Task<Result> Complete(SitemapClaim claim, SitemapWalkResult result, CancellationToken ct)
     {
         if (Failing)
         {
@@ -62,6 +66,6 @@ public sealed class FakeSitemapStore : ISitemapStore
 
         Completed.Add((claim.Host, result.Files));
         Results.Add(result);
-        return Task.FromResult(true);
+        return Task.FromResult(Result.Ok());
     }
 }

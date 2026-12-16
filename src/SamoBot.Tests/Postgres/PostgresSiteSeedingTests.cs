@@ -29,7 +29,7 @@ public class PostgresSiteSeedingTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var store = new PostgresSitemapStore(postgres.DataSource, _time);
         await store.Enqueue(host, default);
-        var claim = (await store.ClaimNext(SitemapBatchHandler.Lease, default))!;
+        var claim = (await store.ClaimNext(SitemapBatchHandler.Lease, default)).Value;
         var file = new SitemapFile(host, $"https://{host}/s.xml", null, SitemapKind.UrlSet, entries.Count, TestData.Now);
         await store.Complete(claim, new SitemapWalkResult([new SitemapFileContent(file, entries)], false), default);
     }

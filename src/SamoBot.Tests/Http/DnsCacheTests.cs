@@ -204,10 +204,10 @@ public class DnsCacheTests
         var resolved = new ResolvedHost("a.example", [Ip("8.8.8.8")], _time.GetUtcNow());
 
         await memory.Save(resolved, default);
-        (await memory.Find("a.example", default)).Should().Be(resolved);
+        (await memory.Find("a.example", default)).Value.Should().Be(resolved);
         await memory.Clear("a.example", default);
 
-        (await memory.Find("a.example", default)).Should().BeNull();
+        (await memory.Find("a.example", default)).IsFailed.Should().BeTrue();
         inner.Entries.Should().BeEmpty();
     }
 }

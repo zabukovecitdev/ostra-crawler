@@ -1,3 +1,5 @@
+using FluentResults;
+using SamoBot.Core.Common;
 using Dapper;
 using Npgsql;
 using SamoBot.Core.Domain;
@@ -25,11 +27,13 @@ public sealed class PostgresRobotsStore(NpgsqlDataSource dataSource) : IRobotsSt
         UPDATE "{TableNames.Hosts}" SET "CrawlDelayMs" = @CrawlDelayMs WHERE "Host" = @Host
         """;
 
-    public async Task<RobotsRules?> Find(string host, CancellationToken ct)
+    public async Task<Result<RobotsRules>> Find(string host, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         var row = await connection.QuerySingleOrDefaultAsync<StoredRules>(new CommandDefinition(GetSql, new { Host = host }, cancellationToken: ct));
-        return row is null ? null : new RobotsRules(row.Host, row.Content, row.FetchedAt, row.ExpiresAt);
+        return row is null
+            ? Result.Fail<RobotsRules>(new NotFoundError($"No robots.txt is stored for {host}."))
+            : Result.Ok(new RobotsRules(row.Host, row.Content, row.FetchedAt, row.ExpiresAt));
     }
 
     public async Task Save(RobotsRules rules, CancellationToken ct)

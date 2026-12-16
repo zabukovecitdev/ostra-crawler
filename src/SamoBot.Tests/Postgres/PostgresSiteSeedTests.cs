@@ -41,7 +41,7 @@ public class PostgresSiteSeedTests(PostgresFixture postgres) : IAsyncLifetime
     private async Task Walked(int count, string host = Host)
     {
         await Store.Enqueue(host, default);
-        var claim = (await Store.ClaimNext(Lease, default))!;
+        var claim = (await Store.ClaimNext(Lease, default)).Value;
         await Store.Complete(claim, Urls(count, host), default);
     }
 
@@ -100,7 +100,7 @@ public class PostgresSiteSeedTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task SeedReadyOfAHostWhoseWalkFoundNothingSeedsZeroUrls()
     {
         await Store.Enqueue(Host, default);
-        await Store.Complete((await Store.ClaimNext(Lease, default))!, new SitemapWalkResult([], false), default);
+        await Store.Complete((await Store.ClaimNext(Lease, default)).Value, new SitemapWalkResult([], false), default);
         var jobId = await SiteJob();
 
         var seeded = await SeedReady();
@@ -218,13 +218,13 @@ public class PostgresSiteSeedTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var jobId = await SiteJob();
         await Store.Enqueue(Host, default);
-        var stale = (await Store.ClaimNext(Lease, default))!;
+        var stale = (await Store.ClaimNext(Lease, default)).Value;
         _time.Advance(Lease + TimeSpan.FromMinutes(1));
-        var owner = (await Store.ClaimNext(Lease, default))!;
+        var owner = (await Store.ClaimNext(Lease, default)).Value;
 
-        (await Store.Complete(stale, Urls(3), default)).Should().BeFalse();
+        (await Store.Complete(stale, Urls(3), default)).IsFailed.Should().BeTrue();
         (await SeedReady()).Should().BeEmpty();
-        (await Store.Complete(owner, Urls(3), default)).Should().BeTrue();
+        (await Store.Complete(owner, Urls(3), default)).IsSuccess.Should().BeTrue();
 
         (await SeedReady()).Should().Equal(new SiteSeeded(jobId, 3));
     }
@@ -247,9 +247,9 @@ public class PostgresSiteSeedTests(PostgresFixture postgres) : IAsyncLifetime
     private async Task<List<string>> Claimed()
     {
         var hosts = new List<string>();
-        while (await Store.ClaimNext(Lease, default) is { } claim)
+        for (var claim = await Store.ClaimNext(Lease, default); claim.IsSuccess; claim = await Store.ClaimNext(Lease, default))
         {
-            hosts.Add(claim.Host);
+            hosts.Add(claim.Value.Host);
         }
 
         return hosts;
@@ -294,12 +294,12 @@ public class PostgresSiteSeedTests(PostgresFixture postgres) : IAsyncLifetime
     {
         await SiteJob();
         await Store.Enqueue(Host, default);
-        var claim = (await Store.ClaimNext(Lease, default))!;
+        var claim = (await Store.ClaimNext(Lease, default)).Value;
         _time.Advance(TimeSpan.FromMinutes(1));
 
         await RequestWaiting();
 
-        (await Store.Complete(claim, Urls(1), default)).Should().BeTrue();
+        (await Store.Complete(claim, Urls(1), default)).IsSuccess.Should().BeTrue();
         (await Claimed()).Should().BeEmpty();
     }
 
@@ -340,7 +340,7 @@ public class PostgresSiteSeedTests(PostgresFixture postgres) : IAsyncLifetime
         var seeder = new SiteSeeder(Store, Seeds, events);
 
         (await seeder.Reconcile(default)).Should().Be(0);
-        await Store.Complete((await Store.ClaimNext(Lease, default))!, Urls(2), default);
+        await Store.Complete((await Store.ClaimNext(Lease, default)).Value, Urls(2), default);
         (await seeder.Reconcile(default)).Should().Be(1);
 
         (await Discovered(jobId)).Should().Be(2);
