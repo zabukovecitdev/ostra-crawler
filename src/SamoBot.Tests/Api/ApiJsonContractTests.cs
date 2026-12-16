@@ -52,19 +52,6 @@ public class ApiJsonContractTests
     }
 
     [Fact]
-    public void CrawlModesListTheLimitsAndEveryModeWithItsSettingsAndOverridableNames()
-    {
-        var json = Serialize(CrawlModesDto.From(TestPresets.Fresh(), new CrawlLimits()));
-
-        json.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("limits", "modes");
-        json.GetProperty("limits").EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("maxUrlsPerJob", "maxLinkLimit", "maxDepth");
-        var modes = json.GetProperty("modes").EnumerateArray().ToList();
-        modes.Select(mode => mode.GetProperty("name").GetString()).Should().Equal("page", "site", "spider");
-        modes[0].EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("name", "title", "line", "settings", "overridable");
-        modes[2].GetProperty("overridable").EnumerateArray().Select(name => name.GetString()).Should().Equal("maxDepth", "linkLimit", "followExternalLinks");
-    }
-
-    [Fact]
     public void JobPageHasAStringStatusAndTheFieldsTheDashboardReads()
     {
         var json = Serialize(new JobPage { Id = 1, Host = "a.example", Url = "https://a.example/", Status = UrlStatus.InFlight, Depth = 1 });

@@ -15,7 +15,7 @@ namespace SamoBot.Api.Controllers;
 public sealed class CrawlStatusController(CrawlProgressReader progress) : ControllerBase
 {
     private const string RetryAfterSeconds = "2";
-    private const string PagesName = "Pages";
+    private const string ContentName = "CrawlContent";
 
     [HttpGet("{token:guid}")]
     public async Task<IActionResult> Get(Guid token, CancellationToken ct = default)
@@ -40,9 +40,7 @@ public sealed class CrawlStatusController(CrawlProgressReader progress) : Contro
     {
         var done = job.Settings.Result == ResultKind.Page && status.Word == CrawlStatusService.Completed;
         return done && pageLink is not null
-            ? CrawlResultDto.From(pageLink, PageUrl(nameof(PagesController.GetMarkdown), pageLink.Id), PageUrl(nameof(PagesController.GetContent), pageLink.Id))
+            ? CrawlResultDto.From(pageLink, Url.Action(nameof(CrawlContentController.Get), ContentName, new { token = job.Token }) ?? string.Empty)
             : null;
     }
-
-    private string PageUrl(string action, int id) => Url.Action(action, PagesName, new { id }) ?? string.Empty;
 }

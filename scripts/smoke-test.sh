@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks a running stack (docker compose up) end to end: the API probes, API auth, a real crawl of one public page,
-# the stored page, its Markdown, search, and the dashboard with its /api proxy.
+# its cleaned Markdown through the content endpoint, and the MCP endpoint.
 #   DASHBOARD_API_KEY=... scripts/smoke-test.sh
 # SMOKE_URL (default https://example.com/) is the page to crawl; SMOKE_QUERY a word it contains. SMOKE_SPIDER_URL (default
 # an IANA page) is a page with several links for the spider limit check. Nothing here depends on what a third-party site
@@ -8,7 +8,6 @@
 set -euo pipefail
 
 API="${API:-http://127.0.0.1:5080}"
-DASHBOARD="${DASHBOARD:-http://127.0.0.1:8081}"
 URL="${SMOKE_URL:-https://example.com/}"
 QUERY="${SMOKE_QUERY:-Example}"
 SPIDER_URL="${SMOKE_SPIDER_URL:-https://www.iana.org/help/example-domains}"
@@ -50,7 +49,6 @@ job_completed() {
     echo "job $1 is $current" >&2
     [ "$current" = "Completed" ]
 }
-search_hit() { [ "$(api "/api/v1/search?q=$QUERY" | jq '.total')" -ge 1 ]; }
 expect_status() {
     local expected="$1" description="$2" path="$3" body="${4:-}" out code
     out=$(curl -s -w '\n%{http_code}' -H "X-Api-Key: $KEY" -H 'Content-Type: application/json' ${body:+-d "$body"} "$API$path")
@@ -72,24 +70,16 @@ wait_for "job $job completes" 300 job_completed "$job"
 crawled=$(api "/api/v1/crawl-jobs/$job/progress" | jq .crawled)
 [ "$crawled" -ge 1 ] && pass "job $job crawled $crawled page(s)" || fail "job $job completed with 0 pages crawled"
 
-echo "Search and stored page"
-wait_for "search finds \"$QUERY\"" 120 search_hit
-page=$(api "/api/v1/search?q=$QUERY" | jq -r '.items[0].pageId')
-api "/api/v1/pages/$page" | jq -e '.parsed.title | length > 0' > /dev/null && pass "page $page has a parsed title" || fail "page $page has no parsed title"
-grep -qi "$QUERY" <<< "$(api "/api/v1/pages/$page/markdown")" && pass "page $page converts to Markdown" || fail "page $page Markdown lacks \"$QUERY\""
-
 echo "Crawl modes"
-modes=$(api /api/v1/crawl-modes)
-[ "$(jq -r '[.modes[].name] | sort | join(",")' <<< "$modes")" = "page,site,spider" ] && pass "crawl modes lists page, site and spider" || fail "crawl modes list is wrong: $modes"
 expect_status 400 "a locked setting is refused" /api/v1/crawls "{\"conversationId\":\"$(new_conversation)\",\"mode\":\"page\",\"url\":\"$URL\",\"linkLimit\":5}"
 
 token=$(start_crawl "{\"conversationId\":\"$(new_conversation)\",\"mode\":\"page\",\"url\":\"$URL\"}")
 [ -n "$token" ] && [ "$token" != null ] && pass "single page crawl $token started" || fail "single page crawl not started"
 wait_for "single page crawl completes" 300 crawl_done "$token"
 [ "$(crawl_status "$token" | jq -r .status)" = completed ] && pass "single page crawl completed" || fail "single page crawl did not complete: $(crawl_status "$token")"
-markdown=$(crawl_status "$token" | jq -r '.result.markdownUrl // empty')
-[ -n "$markdown" ] || fail "single page crawl has no result.markdownUrl: $(crawl_status "$token")"
-grep -qi "$QUERY" <<< "$(api "$markdown")" && pass "single page result Markdown contains \"$QUERY\"" || fail "single page Markdown lacks \"$QUERY\""
+content=$(api "/api/v1/crawls/$token/content")
+jq -e '.items | length >= 1' > /dev/null <<< "$content" || fail "single page crawl has no content: $content"
+jq -r '.items[0].markdown' <<< "$content" | grep -qi "$QUERY" && pass "single page content is Markdown containing \"$QUERY\"" || fail "single page Markdown lacks \"$QUERY\": $content"
 
 token=$(start_crawl "{\"conversationId\":\"$(new_conversation)\",\"mode\":\"site\",\"url\":\"$URL\"}")
 [ -n "$token" ] && [ "$token" != null ] && pass "whole site crawl $token started" || fail "whole site crawl not started"
@@ -103,8 +93,11 @@ wait_for "spider crawl completes" 300 crawl_done "$token"
 [ "$(crawl_status "$token" | jq -r .status)" = completed ] && pass "spider crawl completed" || fail "spider crawl did not complete: $(crawl_status "$token")"
 crawl_status "$token" | jq -e '.counts.discovered <= 3' > /dev/null && pass "spider crawl stopped at its link limit" || fail "spider crawl passed its limit of 3: $(crawl_status "$token")"
 
-echo "Dashboard"
-call "$DASHBOARD/" | grep -qi '<html' && pass "dashboard serves the app" || fail "dashboard did not serve HTML"
-call "$DASHBOARD/api/v1/crawl-jobs" > /dev/null && pass "dashboard proxies /api to the API" || fail "dashboard /api proxy failed"
+echo "MCP"
+tools=$(curl -sS --fail-with-body -H "X-Api-Key: $KEY" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+    -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' "$API/mcp")
+for tool in start_crawl get_crawl_status get_crawl_content; do
+    grep -q "$tool" <<< "$tools" && pass "MCP lists $tool" || fail "MCP does not list $tool: $tools"
+done
 
 echo "All checks passed."

@@ -13,8 +13,3 @@ public sealed class CrawlJobActionRequest
 {
     public string Action { get; set; } = string.Empty;
 }
-
-public sealed class ExplainRequest
-{
-    public string Url { get; set; } = string.Empty;
-}

@@ -10,7 +10,6 @@ namespace SamoBot.Tests.Search;
 
 public class SearchTests
 {
-    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
     private const char S = SnippetFormatter.HighlightStart;
     private const char E = SnippetFormatter.HighlightEnd;
 
@@ -136,22 +135,5 @@ public class SearchTests
         MeilisearchPageSearch.HostFilter("a.example").Should().Be("host = \"a.example\"");
         MeilisearchPageSearch.HostFilter("x\" OR host != \"y").Should().Be("host = \"x\\\" OR host != \\\"y\"");
         MeilisearchPageSearch.HostFilter("a\\").Should().Be("host = \"a\\\\\"");
-    }
-
-    [Fact]
-    public void ResponseHasTheShapeTheDashboardReads()
-    {
-        var page = new SearchPage(
-            1,
-            7,
-            [new HostCount("a.example", 1)],
-            [new SearchResult(4, "a.example", "https://a.example/", "T", "<mark>x</mark>", "en", null)]);
-
-        var json = JsonSerializer.SerializeToElement(SearchResponse.From(page), Web);
-
-        json.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("total", "items", "tookMs", "hosts");
-        json.GetProperty("items")[0].EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(
-            "pageId", "host", "url", "title", "snippet", "language", "fetchedAt");
-        json.GetProperty("hosts")[0].GetProperty("count").GetInt32().Should().Be(1);
     }
 }

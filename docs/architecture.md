@@ -122,7 +122,7 @@ the directives interpret it and produce a `PagePolicy` per page, which is stored
 | `nofollow`, `none` | `Rules/NoFollowRule` | no links of the page are queued |
 | `noindex`, `none` | `Rules/NoIndexRule` | kept out of search, removed if indexed before |
 | `nosnippet`, `max-snippet: N` | `Rules/NoSnippetRule`, `Rules/MaxSnippetRule` | search snippet hidden or cut to N characters |
-| `noarchive` | `Rules/NoArchiveRule` | `GET /pages/{id}/content` answers `403` |
+| `noarchive` | `Rules/NoArchiveRule` | `GET /crawls/{token}/content` lists the page under `skipped` |
 | `unavailable_after: DATE` | `Rules/UnavailableAfterRule` | hidden from search from that time (search filter on `indexUntil`) |
 | canonical naming another page | `Canonical/*`, `Rules/NonCanonicalPageRule`, `Links/CanonicalTargetSource` | the copy is not indexed; the canonical URL is queued |
 | `rel="nofollow"` / `"sponsored"` / `"ugc"` on a link | `Links/RelLinkRule` | that link is stored but not queued |
@@ -167,19 +167,3 @@ The reasons behind the code are in [the ADRs](adr/README.md). The code has no co
 
 `#pragma warning disable` and `[SuppressMessage]` are not permitted.
 
-### Frontend limits
-
-`src/frontend/eslint.config.js` applies the same limits to TypeScript. `npm run lint` fails on any of them.
-
-| Rule | Limit | ESLint rule |
-|---|---|---|
-| Cyclomatic complexity of a function | 8 | `complexity` |
-| Cognitive complexity of a function | 10 | `sonarjs/cognitive-complexity` |
-| Lines in a function | 30 in `.ts`, 60 in `.tsx` (a component holds its markup) | `max-lines-per-function` |
-| Parameters of a function | 6 | `max-params` |
-| Nesting depth of control blocks | 2 | `max-depth` |
-| Lines in a file | 300 | `max-lines` |
-| Braces on `if`, `for`, `while` | always | `curly` |
-| Comments | none; `eslint-suppressions.json` may only shrink (`npm run lint:baseline` prunes it) | `local/no-comments` |
-
-`eslint-disable` comments and `@ts-ignore` are not permitted (`noInlineConfig`).

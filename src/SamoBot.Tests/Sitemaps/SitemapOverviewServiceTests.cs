@@ -15,8 +15,6 @@ public class SitemapOverviewServiceTests
 {
     private const string Host = "a.example";
 
-    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
-
     private static SitemapOverviewService Build(SitemapSnapshot snapshot, string robots)
     {
         var rules = new RobotsRules(Host, robots, TestData.Now, TestData.Now.AddDays(1));
@@ -69,21 +67,5 @@ public class SitemapOverviewServiceTests
         overview.Files.Should().BeEmpty();
         overview.Urls.Items.Should().BeEmpty();
         overview.Counts.Should().Be(new SitemapCounts(0, 0, 0));
-    }
-
-    [Fact]
-    public async Task SitemapDtoHasTheShapeOfTheFrontendContract()
-    {
-        var snapshot = Snapshot(new SitemapUrlRow { Loc = "https://a.example/done", StatusCode = 200, PageId = 5 });
-        var overview = await Build(snapshot, "User-agent: *\nDisallow:\n").Read(Host, 50, 0, default);
-
-        var json = JsonSerializer.SerializeToElement(SitemapDto.From(overview), Web);
-
-        json.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("host", "files", "urlCount", "crawledCount", "notInSitemapCount", "urls");
-        json.GetProperty("files")[0].EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("url", "parentUrl", "kind", "urlCount", "fetchedAt");
-        json.GetProperty("files")[0].GetProperty("kind").GetString().Should().Be("UrlSet");
-        var item = json.GetProperty("urls").GetProperty("items")[0];
-        item.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("loc", "lastModified", "crawlState", "statusCode", "pageId");
-        item.GetProperty("crawlState").GetString().Should().Be("Crawled");
     }
 }
