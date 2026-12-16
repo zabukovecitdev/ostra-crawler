@@ -37,7 +37,6 @@ public sealed class HostsController(ISiteReader sites) : ControllerBase
             return BadRequest("Invalid host.");
         }
 
-        var site = await sites.FindSite(key, ct);
-        return site is null ? NotFound() : Ok(site);
+        return (await sites.FindSite(key, ct)).ToActionResult();
     }
 }

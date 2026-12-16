@@ -30,13 +30,13 @@ public sealed class CrawlJobsController(
     public async Task<IActionResult> Get(int id, CancellationToken ct = default)
     {
         var job = await jobs.Find(id, ct);
-        if (job is null)
+        if (job.IsFailed)
         {
-            return NotFound();
+            return job.ToProblem();
         }
 
         var summaries = await links.Summarize([id], ct);
-        return Ok(CrawlJobDto.From(job, summaries.GetValueOrDefault(id)));
+        return Ok(CrawlJobDto.From(job.Value, summaries.GetValueOrDefault(id)));
     }
 
     [HttpPost]

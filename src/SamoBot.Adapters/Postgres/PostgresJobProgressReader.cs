@@ -1,3 +1,5 @@
+using FluentResults;
+using SamoBot.Core.Jobs;
 using Dapper;
 using Npgsql;
 using SamoBot.Core.Domain;
@@ -64,10 +66,11 @@ public sealed class PostgresJobProgressReader(NpgsqlDataSource dataSource) : IJo
         LEFT JOIN "{TableNames.RobotsTxt}" r ON r."Host" = target."Host"
         """;
 
-    public async Task<JobProgressData?> Read(int crawlJobId, CancellationToken ct)
+    public async Task<Result<JobProgressData>> Read(int crawlJobId, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        return await connection.QuerySingleOrDefaultAsync<JobProgressData>(
+        var data = await connection.QuerySingleOrDefaultAsync<JobProgressData>(
             new CommandDefinition(ProgressSql, new { JobId = crawlJobId }, cancellationToken: ct));
+        return data is null ? Result.Fail<JobProgressData>(new JobNotFoundError(crawlJobId)) : Result.Ok(data);
     }
 }

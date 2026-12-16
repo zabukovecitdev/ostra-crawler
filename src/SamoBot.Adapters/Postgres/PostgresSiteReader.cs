@@ -1,3 +1,5 @@
+using FluentResults;
+using SamoBot.Core.Common;
 using Dapper;
 using Npgsql;
 using SamoBot.Core.Domain;
@@ -23,20 +25,20 @@ public sealed class PostgresSiteReader(NpgsqlDataSource dataSource, SiteOverview
         return await connection.QuerySingleAsync<SitesOverview>(new CommandDefinition(SiteSql.Overview, cancellationToken: ct));
     }
 
-    public async Task<SiteDetail?> FindSite(string host, CancellationToken ct)
+    public async Task<Result<SiteDetail>> FindSite(string host, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         var parameters = new { Host = host };
         var summary = await connection.QuerySingleOrDefaultAsync<SiteSummary>(new CommandDefinition(SiteSql.Find, parameters, cancellationToken: ct));
         if (summary is null)
         {
-            return null;
+            return Result.Fail<SiteDetail>(new NotFoundError($"Site {host} was not found."));
         }
 
         var firstCrawl = await connection.QuerySingleAsync<DateTime?>(new CommandDefinition(SiteSql.FirstCrawl, parameters, cancellationToken: ct));
         var codes = await connection.QueryAsync<StatusCount>(new CommandDefinition(SiteSql.StatusCodes, parameters, cancellationToken: ct));
         var types = await connection.QueryAsync<ContentTypeCount>(new CommandDefinition(SiteSql.ContentTypes, parameters, cancellationToken: ct));
-        return WithBreakdown(summary, AsUtcOffset(firstCrawl), codes.ToList(), types.ToList());
+        return Result.Ok(WithBreakdown(summary, AsUtcOffset(firstCrawl), codes.ToList(), types.ToList()));
     }
 
     private static DateTimeOffset? AsUtcOffset(DateTime? value) =>

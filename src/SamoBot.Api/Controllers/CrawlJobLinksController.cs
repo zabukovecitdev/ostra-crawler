@@ -32,9 +32,10 @@ public sealed class CrawlJobLinksController(
             return BadRequest(parsed.Error);
         }
 
-        if (await jobs.Find(id, ct) is null)
+        var job = await jobs.Find(id, ct);
+        if (job.IsFailed)
         {
-            return NotFound();
+            return job.ToProblem();
         }
 
         var page = await links.List(id, parsed.Query, ct);

@@ -203,8 +203,8 @@ public class PostgresJobLinkTests(PostgresFixture postgres) : IAsyncLifetime
 
         await Frontier.Requeue(job, RequeueScope.All, default);
 
-        var page = await pages.FindPage(url, default);
-        page!.StatusCode.Should().Be(200);
+        var page = (await pages.FindPage(url, default)).Value;
+        page.StatusCode.Should().Be(200);
         page.Parsed!.Title.Should().Be("Title");
         var site = (await sites.ListSites(new SiteQuery(null, SiteSort.Host, 50, 0), default)).Items.Single();
         site.Pages.Should().Be(1);
@@ -222,13 +222,13 @@ public class PostgresJobLinkTests(PostgresFixture postgres) : IAsyncLifetime
         await Frontier.Requeue(job, RequeueScope.All, default);
 
         (await Reader.List(job, new JobLinkQuery(JobLinkFilter.All, null, 50, 0), default)).Items.Single().State.Should().Be(LinkState.Queued);
-        (await progress.Read(job, default))!.Queued.Should().Be(1);
+        (await progress.Read(job, default)).Value.Queued.Should().Be(1);
         (await jobs.CompleteFinishedJobs(TestData.Now, default)).Should().BeEmpty();
 
         var newFetch = await Fetch(url);
 
         (await PostgresTestData.Scalar<int>(postgres.DataSource, """SELECT "LastFetchId" FROM "DiscoveredUrls" WHERE "Id" = @url""", new { url })).Should().Be(newFetch);
         (await Reader.List(job, new JobLinkQuery(JobLinkFilter.All, null, 50, 0), default)).Items.Single().State.Should().Be(LinkState.Parsing);
-        (await progress.Read(job, default))!.Queued.Should().Be(0);
+        (await progress.Read(job, default)).Value.Queued.Should().Be(0);
     }
 }

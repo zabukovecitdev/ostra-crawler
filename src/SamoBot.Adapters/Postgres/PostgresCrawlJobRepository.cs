@@ -1,7 +1,9 @@
+using FluentResults;
+using SamoBot.Core.Common;
+using SamoBot.Core.Jobs;
 using System.Text.Json;
 using Dapper;
 using Npgsql;
-using SamoBot.Core.Common;
 using SamoBot.Core.Domain;
 using SamoBot.Core.Ports;
 
@@ -54,16 +56,18 @@ public sealed class PostgresCrawlJobRepository(NpgsqlDataSource dataSource) : IC
 
     static PostgresCrawlJobRepository() => DapperTypeHandlers.Register();
 
-    public async Task<CrawlJob?> Find(int id, CancellationToken ct)
+    public async Task<Result<CrawlJob>> Find(int id, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        return await connection.QuerySingleOrDefaultAsync<CrawlJob>(new CommandDefinition(GetSql, new { Id = id }, cancellationToken: ct));
+        var job = await connection.QuerySingleOrDefaultAsync<CrawlJob>(new CommandDefinition(GetSql, new { Id = id }, cancellationToken: ct));
+        return job is null ? Result.Fail<CrawlJob>(new JobNotFoundError(id)) : Result.Ok(job);
     }
 
-    public async Task<CrawlJob?> FindByToken(Guid token, CancellationToken ct)
+    public async Task<Result<CrawlJob>> FindByToken(Guid token, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        return await connection.QuerySingleOrDefaultAsync<CrawlJob>(new CommandDefinition(GetByTokenSql, new { Token = token }, cancellationToken: ct));
+        var job = await connection.QuerySingleOrDefaultAsync<CrawlJob>(new CommandDefinition(GetByTokenSql, new { Token = token }, cancellationToken: ct));
+        return job is null ? Result.Fail<CrawlJob>(new NotFoundError($"Crawl {token} was not found.")) : Result.Ok(job);
     }
 
     public async Task<IReadOnlyList<CrawlJob>> ListRecent(int limit, CancellationToken ct)

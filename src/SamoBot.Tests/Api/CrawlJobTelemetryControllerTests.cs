@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SamoBot.Api.Contracts;
 using SamoBot.Api.Controllers;
@@ -68,7 +69,7 @@ public class CrawlJobTelemetryControllerTests
 
     [Fact]
     public async Task EventsOfAnUnknownJobAreNotFound() =>
-        (await _controller.Events(6, null, 100, default)).Should().BeOfType<NotFoundResult>();
+        (await _controller.Events(6, null, 100, default)).Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status404NotFound);
 
     [Fact]
     public async Task PagesRejectAnOffsetAboveTheCap() =>

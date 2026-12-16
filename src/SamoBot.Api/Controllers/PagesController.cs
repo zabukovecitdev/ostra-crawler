@@ -16,15 +16,12 @@ namespace SamoBot.Api.Controllers;
 [Authorize]
 public sealed class PagesController(IPageReader pages, IContentStore contentStore, IMarkdownPipeline markdown) : ControllerBase
 {
-    public const string NoArchiveMessage = "The site asked crawlers not to show a stored copy of this page (noarchive).";
-
     [HttpGet("{id:int}")]
     [ProducesResponseType<PageDetail>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Get(int id, CancellationToken ct)
     {
-        var page = await pages.FindPage(id, ct);
-        return page is null ? NotFound() : Ok(page);
+        return (await pages.FindPage(id, ct)).ToActionResult();
     }
 
     [HttpGet("{id:int}/links")]
@@ -44,8 +41,7 @@ public sealed class PagesController(IPageReader pages, IContentStore contentStor
             return BadRequest(parsed.Error);
         }
 
-        var links = await pages.ListLinks(id, parsed.Query, ct);
-        return links is null ? NotFound() : Ok(links);
+        return (await pages.ListLinks(id, parsed.Query, ct)).ToActionResult();
     }
 
     [HttpGet("{id:int}/content")]
@@ -54,11 +50,13 @@ public sealed class PagesController(IPageReader pages, IContentStore contentStor
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetContent(int id, CancellationToken ct)
     {
-        var (stored, error) = await LoadStoredBody(id, ct);
-        if (stored is not { } body)
+        var stored = await LoadStoredBody(id, ct);
+        if (stored.IsFailed)
         {
-            return error!;
+            return stored.ToProblem();
         }
+
+        var body = stored.Value;
 
         SetContentHeaders($"page-{id}.txt", body);
         return File(body.Content.Bytes, "text/plain; charset=utf-8");
@@ -72,11 +70,13 @@ public sealed class PagesController(IPageReader pages, IContentStore contentStor
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetMarkdown(int id, CancellationToken ct)
     {
-        var (stored, error) = await LoadStoredBody(id, ct);
-        if (stored is not { } body)
+        var stored = await LoadStoredBody(id, ct);
+        if (stored.IsFailed)
         {
-            return error!;
+            return stored.ToProblem();
         }
+
+        var body = stored.Value;
 
         var text = Encoding.UTF8.GetString(body.Content.Bytes);
         var rendered = await markdown.Render(new FetchedDocument(body.Copy.Url, body.Copy.ContentType ?? string.Empty, text), ct);
@@ -89,21 +89,22 @@ public sealed class PagesController(IPageReader pages, IContentStore contentStor
         return File(Encoding.UTF8.GetBytes(rendered.Value), "text/markdown; charset=utf-8");
     }
 
-    private async Task<(StoredBody? Body, IActionResult? Error)> LoadStoredBody(int id, CancellationToken ct)
+    private async Task<Result<StoredBody>> LoadStoredBody(int id, CancellationToken ct)
     {
-        var copy = await pages.FindStoredCopy(id, ct);
-        if (copy is null)
+        var found = await pages.FindStoredCopy(id, ct);
+        if (found.IsFailed)
         {
-            return (null, NotFound());
+            return found.ToResult<StoredBody>();
         }
 
+        var copy = found.Value;
         if (!copy.Policy.Archive)
         {
-            return (null, StatusCode(StatusCodes.Status403Forbidden, new ProblemDetails { Status = StatusCodes.Status403Forbidden, Title = NoArchiveMessage }));
+            return Result.Fail<StoredBody>(new ArchiveForbiddenError());
         }
 
         await using var stream = await contentStore.Load(copy.ObjectName, ct);
-        return (new StoredBody(copy, await StoredContent.Read(stream, StoredContent.MaxBytes, ct)), null);
+        return Result.Ok(new StoredBody(copy, await StoredContent.Read(stream, StoredContent.MaxBytes, ct)));
     }
 
     private void SetContentHeaders(string fileName, StoredBody body)

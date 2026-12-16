@@ -134,14 +134,14 @@ public class PostgresLinksTests(PostgresFixture postgres) : IAsyncLifetime
         await Parse(home, [Link("https://a.example/t", "from home"), Link("https://b.example/", internalLink: false), Link("https://a.example/z")]);
         await Parse(target, []);
 
-        var detail = await Pages.FindPage(home, default);
-        var targetDetail = await Pages.FindPage(target, default);
-        var homeDetail = detail!;
+        var detail = (await Pages.FindPage(home, default)).Value;
+        var targetDetail = (await Pages.FindPage(target, default)).Value;
+        var homeDetail = detail;
 
         homeDetail.Parsed!.LinkCount.Should().Be(3);
         homeDetail.Parsed.InternalLinkCount.Should().Be(2);
         homeDetail.FoundOn.Should().BeNull();
-        targetDetail!.FoundOn.Should().Be(new FoundOn(other, "https://a.example/other"));
+        targetDetail.FoundOn.Should().Be(new FoundOn(other, "https://a.example/other"));
         targetDetail.Parsed!.LinkCount.Should().Be(0);
     }
 
@@ -156,25 +156,25 @@ public class PostgresLinksTests(PostgresFixture postgres) : IAsyncLifetime
         _time.Advance(TimeSpan.FromMinutes(1));
         await Parse(other, [Link("https://a.example/t", "T2", noFollow: true), Link("https://a.example/")]);
 
-        var firstOut = await Pages.ListLinks(home, new LinkQuery(LinkDirection.Out, 2, 0), default);
-        var secondOut = await Pages.ListLinks(home, new LinkQuery(LinkDirection.Out, 2, 2), default);
-        var incoming = await Pages.ListLinks(target, new LinkQuery(LinkDirection.In, 1, 0), default);
-        var incomingNext = await Pages.ListLinks(target, new LinkQuery(LinkDirection.In, 1, 1), default);
+        var firstOut = (await Pages.ListLinks(home, new LinkQuery(LinkDirection.Out, 2, 0), default)).Value;
+        var secondOut = (await Pages.ListLinks(home, new LinkQuery(LinkDirection.Out, 2, 2), default)).Value;
+        var incoming = (await Pages.ListLinks(target, new LinkQuery(LinkDirection.In, 1, 0), default)).Value;
+        var incomingNext = (await Pages.ListLinks(target, new LinkQuery(LinkDirection.In, 1, 1), default)).Value;
 
-        firstOut!.Total.Should().Be(3);
+        firstOut.Total.Should().Be(3);
         firstOut.Items.Should().Equal(
             new PageLinkItem("https://a.example/t", "T", true, false, target, 200),
             new PageLinkItem("https://b.example/", "B", false, false, null, null));
-        secondOut!.Items.Should().Equal(new PageLinkItem("https://a.example/other", null, true, false, other, 200));
-        incoming!.Total.Should().Be(2);
+        secondOut.Items.Should().Equal(new PageLinkItem("https://a.example/other", null, true, false, other, 200));
+        incoming.Total.Should().Be(2);
         incoming.Items.Should().Equal(new PageLinkItem("https://a.example/", "T", true, false, home, 200));
-        incomingNext!.Items.Should().Equal(new PageLinkItem("https://a.example/other", "T2", true, true, other, 200));
+        incomingNext.Items.Should().Equal(new PageLinkItem("https://a.example/other", "T2", true, true, other, 200));
     }
 
     [Fact]
     public async Task TheLinksOfAnUnknownPageAreNull()
     {
-        (await Pages.ListLinks(999, new LinkQuery(LinkDirection.Out, 10, 0), default)).Should().BeNull();
+        (await Pages.ListLinks(999, new LinkQuery(LinkDirection.Out, 10, 0), default)).IsFailed.Should().BeTrue();
     }
 
     [Fact]

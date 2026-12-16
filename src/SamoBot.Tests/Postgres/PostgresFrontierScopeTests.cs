@@ -88,8 +88,8 @@ public class PostgresFrontierScopeTests(PostgresFixture postgres) : IAsyncLifeti
         await Frontier().Complete(url, new Redirected("https://www.a.example/").ToUpdate(url, TestData.Now), Fetch(), default);
 
         (await AllowedHostsOf(url.CrawlJobId)).Should().Contain("www.a.example");
-        var job = await new PostgresCrawlJobRepository(postgres.DataSource).Find(url.CrawlJobId, default);
-        job!.SitemapSeededAt.Should().BeNull();
+        var job = (await new PostgresCrawlJobRepository(postgres.DataSource).Find(url.CrawlJobId, default)).Value;
+        job.SitemapSeededAt.Should().BeNull();
         var apex = await PostgresTestData.Row(postgres.DataSource, """SELECT "Cursor", "Inserted" FROM "JobSeedHosts" WHERE "JobId" = @id""", new { id = url.CrawlJobId });
         ((long)apex.Cursor, (int)apex.Inserted).Should().Be((9L, 4));
         (await OpenRequests()).Should().Be(1);

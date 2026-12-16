@@ -1,7 +1,7 @@
 using FluentResults;
 using Microsoft.AspNetCore.Mvc;
+using SamoBot.Core.Common;
 using SamoBot.Core.Content;
-using SamoBot.Core.Jobs;
 
 namespace SamoBot.Api.Contracts;
 
@@ -11,12 +11,16 @@ public static class ResultExtensions
 
     private static readonly Rule[] Rules =
     [
-        new(typeof(JobNotFoundError), StatusCodes.Status404NotFound, "Job not found."),
+        new(typeof(NotFoundError), StatusCodes.Status404NotFound, "Not found."),
+        new(typeof(ArchiveForbiddenError), StatusCodes.Status403Forbidden, "Stored copy not available."),
         new(typeof(UnsupportedContentError), StatusCodes.Status415UnsupportedMediaType, "Content type not supported."),
         new(typeof(PageSkippedError), StatusCodes.Status422UnprocessableEntity, "Page skipped.")
     ];
 
     private static readonly Rule Fallback = new(typeof(IError), StatusCodes.Status409Conflict, "Action not allowed.");
+
+    public static IActionResult ToActionResult<T>(this Result<T> result) =>
+        result.IsSuccess ? new OkObjectResult(result.Value) : result.ToProblem();
 
     public static ObjectResult ToProblem(this ResultBase failure)
     {

@@ -22,9 +22,10 @@ public sealed class CrawlJobTelemetryController(
             return BadRequest($"Offset must be between 0 and {ListLimits.MaxOffset}.");
         }
 
-        if (await jobs.Find(id, ct) is null)
+        var job = await jobs.Find(id, ct);
+        if (job.IsFailed)
         {
-            return NotFound();
+            return job.ToProblem();
         }
 
         var items = await pages.ListPages(id, Math.Clamp(limit, 1, 200), Math.Max(0, offset), ct);
@@ -35,9 +36,10 @@ public sealed class CrawlJobTelemetryController(
     public async Task<IActionResult> Events(
         int id, [FromQuery] long? after = null, [FromQuery] int limit = 100, CancellationToken ct = default)
     {
-        if (await jobs.Find(id, ct) is null)
+        var job = await jobs.Find(id, ct);
+        if (job.IsFailed)
         {
-            return NotFound();
+            return job.ToProblem();
         }
 
         var size = Math.Clamp(limit, 1, 500);

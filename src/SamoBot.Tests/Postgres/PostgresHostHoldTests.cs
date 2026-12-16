@@ -201,9 +201,9 @@ public class PostgresHostHoldTests(PostgresFixture postgres) : IAsyncLifetime
         var reader = new PostgresJobProgressReader(postgres.DataSource);
         var first = (await Claim()).Single();
 
-        var inFlight = (await reader.Read(job, default))!;
+        var inFlight = (await reader.Read(job, default)).Value;
         await Finish(first, Fast());
-        var waiting = (await reader.Read(job, default))!;
+        var waiting = (await reader.Read(job, default)).Value;
 
         inFlight.InFlight.Should().Be(1);
         inFlight.NextAllowedAt.Should().BeNull();

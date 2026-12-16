@@ -61,7 +61,7 @@ public class PostgresNewPresetTests(PostgresFixture postgres) : IAsyncLifetime
     private async Task<CrawlJob> Started(CrawlSettings settings, string mode)
     {
         var running = TestJobs.From(settings with { MaxUrls = Limits.Cap(settings.MaxUrls) }, CrawlJobStatus.Running, mode);
-        return (await Jobs.Find(await Jobs.Insert(running, default), default))!;
+        return (await Jobs.Find(await Jobs.Insert(running, default), default)).Value;
     }
 
     private async Task Walked(int count)
@@ -137,7 +137,7 @@ public class PostgresNewPresetTests(PostgresFixture postgres) : IAsyncLifetime
         var before = CrawlStatusService.Describe(job, null, CrawlStatusService.SeedingOf(job));
         await Walked(2);
         await Seeds.SeedReady(SitemapBatchHandler.MaxAttempts, default);
-        var seeded = (await Jobs.Find(job.Id, default))!;
+        var seeded = (await Jobs.Find(job.Id, default)).Value;
 
         var after = CrawlStatusService.Describe(seeded, null, CrawlStatusService.SeedingOf(seeded));
 

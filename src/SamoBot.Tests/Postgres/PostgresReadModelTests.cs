@@ -136,11 +136,11 @@ public class PostgresReadModelTests(PostgresFixture postgres) : IAsyncLifetime
     {
         await SeedTwoSites();
 
-        var site = await Sites.FindSite("a.example", default);
+        var site = (await Sites.FindSite("a.example", default)).Value;
         var missing = await Sites.FindSite("nope.example", default);
 
-        missing.Should().BeNull();
-        site!.FirstCrawlAt.Should().Be(TestData.Now);
+        missing.IsFailed.Should().BeTrue();
+        site.FirstCrawlAt.Should().Be(TestData.Now);
         site.StatusCodes.Select(c => (c.StatusCode, c.Count)).Should().Equal((200, 1), (301, 1), (404, 1));
         site.ContentTypes.Should().ContainSingle().Which.Should().BeEquivalentTo(new ContentTypeCount { ContentType = "text/html", Count = 3 });
     }
@@ -190,9 +190,9 @@ public class PostgresReadModelTests(PostgresFixture postgres) : IAsyncLifetime
             """,
             new { urlId, older = TestData.Now.AddDays(-1) });
 
-        var page = await Pages.FindPage(urlId, default);
+        var page = (await Pages.FindPage(urlId, default)).Value;
 
-        page!.Host.Should().Be("a.example");
+        page.Host.Should().Be("a.example");
         page.CrawlJobId.Should().Be(job);
         page.ContentState.Should().Be(ContentState.ParsedWaitingForIndex);
         page.Fetches.Select(f => f.StatusCode).Should().Equal(200, 500);
@@ -201,7 +201,7 @@ public class PostgresReadModelTests(PostgresFixture postgres) : IAsyncLifetime
         page.Parsed.Headings.Should().Equal(new PageHeading(2, "Sub"));
         page.Parsed.ImageCount.Should().Be(1);
         page.Parsed.OpenGraph["og:title"].Should().Be("T");
-        (await Pages.FindPage(urlId + 99, default)).Should().BeNull();
+        (await Pages.FindPage(urlId + 99, default)).IsFailed.Should().BeTrue();
     }
 
     [Fact]
@@ -216,9 +216,9 @@ public class PostgresReadModelTests(PostgresFixture postgres) : IAsyncLifetime
             """INSERT INTO "ParsedDocuments" ("UrlFetchId", "Title", "Policy") VALUES (@id, 'A', '{"archive":false}') RETURNING "Id" """,
             new { id = noArchiveFetch });
 
-        (await Pages.FindStoredCopy(stored, default)).Should().Be(new StoredCopy("bodies/s", new Uri("https://a.example/s"), PagePolicy.Default, "text/html", false));
-        (await Pages.FindStoredCopy(noArchive, default))!.Policy.Archive.Should().BeFalse();
-        (await Pages.FindStoredCopy(notStored, default)).Should().BeNull();
+        (await Pages.FindStoredCopy(stored, default)).Value.Should().Be(new StoredCopy("bodies/s", new Uri("https://a.example/s"), PagePolicy.Default, "text/html", false));
+        (await Pages.FindStoredCopy(noArchive, default)).Value.Policy.Archive.Should().BeFalse();
+        (await Pages.FindStoredCopy(notStored, default)).IsFailed.Should().BeTrue();
         storedFetch.Should().BePositive();
     }
 
@@ -232,6 +232,6 @@ public class PostgresReadModelTests(PostgresFixture postgres) : IAsyncLifetime
             """UPDATE "UrlFetches" SET "FinalUrl" = 'https://a.example/new' WHERE "Id" = @id RETURNING "Id" """,
             new { id = fetch });
 
-        (await Pages.FindStoredCopy(redirected, default))!.Url.Should().Be(new Uri("https://a.example/new"));
+        (await Pages.FindStoredCopy(redirected, default)).Value.Url.Should().Be(new Uri("https://a.example/new"));
     }
 }

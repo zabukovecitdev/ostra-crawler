@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SamoBot.Api.Contracts;
 using SamoBot.Api.Controllers;
+using SamoBot.Core.Common;
 using SamoBot.Core.Content;
 using SamoBot.Core.Directives;
 using SamoBot.Core.Domain;
@@ -20,19 +21,21 @@ public class PagesControllerTests
     {
         public LinkQuery? LastLinkQuery { get; private set; }
 
-        public Task<PagedResult<PageLinkItem>?> ListLinks(int id, LinkQuery query, CancellationToken ct)
+        public Task<Result<PagedResult<PageLinkItem>>> ListLinks(int id, LinkQuery query, CancellationToken ct)
         {
             LastLinkQuery = query;
-            return Task.FromResult(links);
+            return Task.FromResult(links is null ? Result.Fail<PagedResult<PageLinkItem>>(new NotFoundError("missing")) : Result.Ok(links));
         }
 
         public Task<PagedResult<PageSummary>> ListHostPages(string host, PageQuery query, CancellationToken ct) =>
             throw new NotSupportedException();
 
-        public Task<PageDetail?> FindPage(int id, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Result<PageDetail>> FindPage(int id, CancellationToken ct) => throw new NotSupportedException();
 
-        public Task<StoredCopy?> FindStoredCopy(int id, CancellationToken ct) =>
-            Task.FromResult(objectName is null ? null : new StoredCopy(objectName, new Uri("https://example.com/page"), policy ?? PagePolicy.Default, contentType, cutAtCrawl));
+        public Task<Result<StoredCopy>> FindStoredCopy(int id, CancellationToken ct) =>
+            Task.FromResult(objectName is null
+                ? Result.Fail<StoredCopy>(new NotFoundError("missing"))
+                : Result.Ok(new StoredCopy(objectName, new Uri("https://example.com/page"), policy ?? PagePolicy.Default, contentType, cutAtCrawl)));
     }
 
     private static PagesController Controller(
@@ -82,7 +85,7 @@ public class PagesControllerTests
 
         var refused = result.Should().BeOfType<ObjectResult>().Subject;
         refused.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
-        refused.Value.Should().BeOfType<ProblemDetails>().Which.Title.Should().Be(PagesController.NoArchiveMessage);
+        refused.Value.Should().BeOfType<ProblemDetails>().Which.Detail.Should().Be(new ArchiveForbiddenError().Message);
     }
 
     [Fact]
@@ -90,7 +93,7 @@ public class PagesControllerTests
     {
         var result = await Controller(null, new FakeContentStore()).GetContent(7, default);
 
-        result.Should().BeOfType<NotFoundResult>();
+        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status404NotFound);
     }
 
     [Fact]
@@ -98,7 +101,7 @@ public class PagesControllerTests
     {
         var result = await Controller(null, new FakeContentStore()).GetMarkdown(7, default);
 
-        result.Should().BeOfType<NotFoundResult>();
+        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status404NotFound);
     }
 
     [Fact]
@@ -111,7 +114,7 @@ public class PagesControllerTests
 
         var refused = result.Should().BeOfType<ObjectResult>().Subject;
         refused.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
-        refused.Value.Should().BeOfType<ProblemDetails>().Which.Title.Should().Be(PagesController.NoArchiveMessage);
+        refused.Value.Should().BeOfType<ProblemDetails>().Which.Detail.Should().Be(new ArchiveForbiddenError().Message);
         pipeline.Calls.Should().BeEmpty();
     }
 
@@ -179,7 +182,7 @@ public class PagesControllerTests
     {
         var result = await Controller(null, new FakeContentStore()).GetLinks(7, "out", 50, 0, default);
 
-        result.Should().BeOfType<NotFoundResult>();
+        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status404NotFound);
     }
 
     [Fact]

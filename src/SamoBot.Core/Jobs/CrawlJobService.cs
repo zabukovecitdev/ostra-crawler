@@ -70,7 +70,7 @@ public sealed class CrawlJobService(
     }
 
     private async Task<CrawlJob> Saved(Inserted inserted, CancellationToken ct) =>
-        await jobs.Find(inserted.Id, ct) ?? inserted.Job;
+        (await jobs.Find(inserted.Id, ct)).ValueOrDefault ?? inserted.Job;
 
     public async Task<Result> Start(int id, CancellationToken ct)
     {
@@ -180,7 +180,6 @@ public sealed class CrawlJobService(
 
     private async Task<Result<CrawlJob>> Load(int id, CancellationToken ct)
     {
-        var job = await jobs.Find(id, ct);
-        return job is null ? Result.Fail<CrawlJob>(new JobNotFoundError(id)) : Result.Ok(job);
+        return await jobs.Find(id, ct);
     }
 }
