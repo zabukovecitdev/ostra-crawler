@@ -12,4 +12,6 @@ public interface IPageReader
     Task<Result<PagedResult<PageLinkItem>>> ListLinks(int id, LinkQuery query, CancellationToken ct);
 
     Task<Result<StoredCopy>> FindStoredCopy(int id, CancellationToken ct);
+
+    Task<IReadOnlyList<StoredPage>> ListStoredPages(int crawlJobId, int afterPageId, int limit, CancellationToken ct);
 }

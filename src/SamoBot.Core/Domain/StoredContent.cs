@@ -1,4 +1,4 @@
-namespace SamoBot.Api.Contracts;
+namespace SamoBot.Core.Domain;
 
 public sealed record StoredContent(byte[] Bytes, bool Truncated, long TotalBytes)
 {

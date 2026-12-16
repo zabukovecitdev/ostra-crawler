@@ -7,6 +7,7 @@ using SamoBot.Api.Hubs;
 using SamoBot.Adapters;
 using SamoBot.Adapters.Http;
 using SamoBot.Core;
+using SamoBot.Core.Domain;
 using SamoBot.Hosting;
 
 var builder = WebApplication.CreateBuilder(args);

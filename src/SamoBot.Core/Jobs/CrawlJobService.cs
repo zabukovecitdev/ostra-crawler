@@ -29,6 +29,35 @@ public sealed class CrawlJobService(
         return started.IsFailed ? started.ToResult<CrawlJob>() : Result.Ok(await Saved(inserted.Value, ct));
     }
 
+    public async Task<Result<CrawlJob>> CreateAndStart(NewCrawlJob request, CrawlKey key, CancellationToken ct)
+    {
+        var built = Build(request);
+        if (built.IsFailed)
+        {
+            return built.ToResult<CrawlJob>();
+        }
+
+        var existing = await jobs.FindActiveByKey(key, ct);
+        if (existing.IsSuccess)
+        {
+            return Reuse(built.Value, existing.Value);
+        }
+
+        var id = await jobs.InsertKeyed(built.Value, key, ct);
+        if (id.IsFailed)
+        {
+            var winner = await jobs.FindActiveByKey(key, ct);
+            return winner.IsSuccess ? Reuse(built.Value, winner.Value) : id.ToResult<CrawlJob>();
+        }
+
+        await events.Publish(id.Value, CrawlEventTypes.JobCreated, new { seedCount = built.Value.SeedUrls.Count }, ct);
+        var started = await StartOrCancel(id.Value, ct);
+        return started.IsFailed ? started.ToResult<CrawlJob>() : Result.Ok(await Saved(new Inserted(id.Value, built.Value), ct));
+    }
+
+    private static Result<CrawlJob> Reuse(CrawlJob requested, CrawlJob existing) =>
+        requested.HasSameOptionsAs(existing) ? Result.Ok(existing) : Result.Fail<CrawlJob>(new CrawlConflictError());
+
     private async Task<Result> StartOrCancel(int id, CancellationToken ct)
     {
         var started = Result.Fail("The crawl could not be started.");
@@ -49,16 +78,21 @@ public sealed class CrawlJobService(
 
     private sealed record Inserted(int Id, CrawlJob Job);
 
-    private async Task<Result<Inserted>> Insert(NewCrawlJob request, CancellationToken ct)
+    private Result<CrawlJob> Build(NewCrawlJob request)
     {
         var problems = SeedUrlValidator.Validate(request.SeedUrls);
         if (problems.Count > 0)
         {
-            return Result.Fail<Inserted>(problems.Select(problem => new Error(problem)));
+            return Result.Fail<CrawlJob>(problems.Select(problem => new Error(problem)));
         }
 
         var capped = request.Settings with { MaxUrls = limits.Cap(request.Settings.MaxUrls) };
-        var created = CrawlJob.Create(request with { Settings = capped }, timeProvider.GetUtcNow());
+        return CrawlJob.Create(request with { Settings = capped }, timeProvider.GetUtcNow());
+    }
+
+    private async Task<Result<Inserted>> Insert(NewCrawlJob request, CancellationToken ct)
+    {
+        var created = Build(request);
         if (created.IsFailed)
         {
             return created.ToResult<Inserted>();

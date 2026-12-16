@@ -2,6 +2,7 @@ using FluentResults;
 using Microsoft.AspNetCore.Mvc;
 using SamoBot.Core.Common;
 using SamoBot.Core.Content;
+using SamoBot.Core.Jobs;
 
 namespace SamoBot.Api.Contracts;
 
@@ -13,6 +14,7 @@ public static class ResultExtensions
     [
         new(typeof(NotFoundError), StatusCodes.Status404NotFound, "Not found."),
         new(typeof(ArchiveForbiddenError), StatusCodes.Status403Forbidden, "Stored copy not available."),
+        new(typeof(CrawlConflictError), StatusCodes.Status422UnprocessableEntity, "Conversation conflict."),
         new(typeof(UnsupportedContentError), StatusCodes.Status415UnsupportedMediaType, "Content type not supported."),
         new(typeof(PageSkippedError), StatusCodes.Status422UnprocessableEntity, "Page skipped.")
     ];

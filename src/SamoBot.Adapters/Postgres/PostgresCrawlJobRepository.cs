@@ -31,6 +31,22 @@ public sealed class PostgresCrawlJobRepository(NpgsqlDataSource dataSource) : IC
         RETURNING "Id"
         """;
 
+    private const string GetByKeySql = $"""
+        SELECT {Columns} FROM "{TableNames.CrawlJobs}" j
+        WHERE j."IdempotencyKey" = @Key AND j."Status" NOT IN ('Failed', 'Cancelled')
+        """;
+
+    private const string InsertKeyedSql = $"""
+        INSERT INTO "{TableNames.CrawlJobs}"
+            ("OwnerUserId", "Status", "SeedUrls", "AllowedHosts", "UseJsRendering", "Mode", "Settings", "Token", "CreatedAt", "UpdatedAt",
+             "ConversationId", "IdempotencyKey")
+        VALUES
+            (@OwnerUserId, @Status, @SeedUrls, @AllowedHosts, @UseJsRendering, @Mode, @Settings::jsonb, @Token, @CreatedAt, @UpdatedAt,
+             @ConversationId, @Key)
+        ON CONFLICT ("IdempotencyKey") WHERE "IdempotencyKey" IS NOT NULL AND "Status" NOT IN ('Failed', 'Cancelled') DO NOTHING
+        RETURNING "Id"
+        """;
+
     private const string SaveSql = $"""
         UPDATE "{TableNames.CrawlJobs}"
         SET "Status" = @Status, "UpdatedAt" = @UpdatedAt, "StartedAt" = @StartedAt, "CompletedAt" = @CompletedAt
@@ -81,6 +97,23 @@ public sealed class PostgresCrawlJobRepository(NpgsqlDataSource dataSource) : IC
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         return await connection.ExecuteScalarAsync<int>(new CommandDefinition(InsertSql, Parameters(job), cancellationToken: ct));
+    }
+
+    public async Task<Result<CrawlJob>> FindActiveByKey(CrawlKey key, CancellationToken ct)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        var job = await connection.QuerySingleOrDefaultAsync<CrawlJob>(new CommandDefinition(GetByKeySql, new { Key = key.Hash }, cancellationToken: ct));
+        return job is null ? Result.Fail<CrawlJob>(new NotFoundError("No active crawl has this key.")) : Result.Ok(job);
+    }
+
+    public async Task<Result<int>> InsertKeyed(CrawlJob job, CrawlKey key, CancellationToken ct)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        var parameters = new DynamicParameters(Parameters(job));
+        parameters.Add("ConversationId", key.ConversationId);
+        parameters.Add("Key", key.Hash);
+        var id = await connection.ExecuteScalarAsync<int?>(new CommandDefinition(InsertKeyedSql, parameters, cancellationToken: ct));
+        return id is { } inserted ? Result.Ok(inserted) : Result.Fail<int>(new DuplicateCrawlKeyError());
     }
 
     public async Task Save(CrawlJob job, CancellationToken ct)
