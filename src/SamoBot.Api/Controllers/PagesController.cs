@@ -82,17 +82,11 @@ public sealed class PagesController(IPageReader pages, IContentStore contentStor
         var rendered = await markdown.Render(new FetchedDocument(body.Copy.Url, body.Copy.ContentType ?? string.Empty, text), ct);
         if (rendered.IsFailed)
         {
-            return MarkdownFailed(rendered);
+            return rendered.ToProblem();
         }
 
         SetContentHeaders($"page-{id}.md", body);
         return File(Encoding.UTF8.GetBytes(rendered.Value), "text/markdown; charset=utf-8");
-    }
-
-    private ObjectResult MarkdownFailed(ResultBase failure)
-    {
-        var status = failure.HasError<UnsupportedContentError>() ? StatusCodes.Status415UnsupportedMediaType : StatusCodes.Status422UnprocessableEntity;
-        return StatusCode(status, new ProblemDetails { Status = status, Title = failure.Errors[0].Message });
     }
 
     private async Task<(StoredBody? Body, IActionResult? Error)> LoadStoredBody(int id, CancellationToken ct)

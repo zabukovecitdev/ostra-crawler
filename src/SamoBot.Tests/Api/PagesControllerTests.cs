@@ -161,7 +161,7 @@ public class PagesControllerTests
 
         var refused = result.Should().BeOfType<ObjectResult>().Subject;
         refused.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
-        refused.Value.Should().BeOfType<ProblemDetails>().Which.Title.Should().Be("boilerplate only");
+        refused.Value.Should().BeOfType<ProblemDetails>().Which.Detail.Should().Be("boilerplate only");
     }
 
     [Fact]

@@ -73,7 +73,7 @@ public sealed class CrawlJobsController(
             });
         }
 
-        return result.IsSuccess ? NoContent() : JobActionResults.Failed(result.Errors);
+        return result.IsSuccess ? NoContent() : result.ToProblem();
     }
 
     [HttpPost("{id:int}/links/{linkId:int}/recrawl")]
@@ -83,7 +83,7 @@ public sealed class CrawlJobsController(
     public async Task<IActionResult> Recrawl(int id, int linkId, CancellationToken ct = default)
     {
         var result = await service.Recrawl(id, RequeueScope.Link(linkId), ct);
-        return result.IsSuccess ? NoContent() : JobActionResults.Failed(result.Errors);
+        return result.IsSuccess ? NoContent() : result.ToProblem();
     }
 
     private async Task<Result?> Run(int id, string action, CancellationToken ct) => action switch
