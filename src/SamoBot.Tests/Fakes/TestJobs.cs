@@ -5,9 +5,9 @@ namespace SamoBot.Tests.Fakes;
 public static class TestJobs
 {
     public static NewCrawlJob Custom(string? owner, IReadOnlyList<string> seeds, int? maxDepth, int? maxUrls, bool useJsRendering) =>
-        new(owner, seeds, useJsRendering, CrawlScopes.Legacy, new CrawlSettings { MaxDepth = maxDepth, MaxUrls = maxUrls });
+        new(owner, seeds, useJsRendering, CrawlJob.LegacyMode, new CrawlSettings { MaxDepth = maxDepth, MaxUrls = maxUrls });
 
-    public static CrawlJob From(CrawlSettings settings, CrawlJobStatus status = CrawlJobStatus.Pending, string mode = CrawlScopes.Legacy, int? sitemapUrls = null)
+    public static CrawlJob From(CrawlSettings settings, CrawlJobStatus status = CrawlJobStatus.Pending, string mode = CrawlJob.LegacyMode, int? sitemapUrls = null)
     {
         var job = new CrawlJob
         {

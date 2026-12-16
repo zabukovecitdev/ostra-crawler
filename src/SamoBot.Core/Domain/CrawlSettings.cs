@@ -9,4 +9,7 @@ public sealed record CrawlSettings
     public bool SeedFromSitemap { get; init; }
     public RedirectScope RedirectScope { get; init; } = RedirectScope.SameHost;
     public ResultKind Result { get; init; } = ResultKind.Progress;
+
+    public static CrawlSettings SinglePage { get; } =
+        new() { MaxDepth = 0, RedirectScope = RedirectScope.AnyHost, Result = ResultKind.Page };
 }

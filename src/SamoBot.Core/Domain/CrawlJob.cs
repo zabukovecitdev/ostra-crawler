@@ -5,12 +5,16 @@ namespace SamoBot.Core.Domain;
 
 public sealed class CrawlJob
 {
+    public const string PageMode = "page";
+    public const string LegacyMode = "custom";
+
+
     public int Id { get; init; }
     public string? OwnerUserId { get; init; }
     public IReadOnlyList<string> SeedUrls { get; init; } = [];
     public IReadOnlyList<string> AllowedHosts { get; init; } = [];
     public bool UseJsRendering { get; init; }
-    public string Mode { get; init; } = CrawlScopes.Legacy;
+    public string Mode { get; init; } = LegacyMode;
     public CrawlSettings Settings { get; init; } = new();
     public Guid Token { get; init; }
     public DateTimeOffset? SitemapSeededAt { get; init; }

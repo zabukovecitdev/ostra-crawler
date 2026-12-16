@@ -5,12 +5,8 @@ by how fast it answers, and refuses to connect to private addresses. PostgreSQL 
 the parsed pages, the jobs and the events all live in one database. Crawled pages are indexed in Meilisearch, and an MCP server
 makes that search available to AI assistants.
 
-A crawl starts with one choice, its scope, and one switch, whether to render JavaScript with Chrome (`renderJs`).
-
-| Scope | For | What it does |
-|---|---|---|
-| **page** | Ad hoc questions | Fetches one URL, indexes it and returns it as Markdown. Follows redirects, no links. |
-| **site** | Indexing a site | Seeds from the sitemaps of the host, then follows links on that host only, up to a `linkLimit` (at most 10,000). A server cap (`Crawler:MaxUrlsPerJob`, 50,000) applies. |
+A crawl fetches exactly the URL you request, indexes it and returns it as cleaned Markdown. It follows redirects but no links. Chrome
+rendering is a per-crawl switch (`renderJs`).
 
 ```
                 +-----------------------------+
@@ -50,12 +46,12 @@ Start a crawl with the API (or the MCP tools at `/mcp`), then poll its token:
 
 ```bash
 curl -H "X-Api-Key: $DASHBOARD_API_KEY" -H 'Content-Type: application/json' \
-  -d '{"conversationId":"'"$(uuidgen)"'","scope":"page","url":"https://example.com/"}' http://localhost:5080/api/v1/crawls
+  -d '{"conversationId":"'"$(uuidgen)"'","url":"https://example.com/"}' http://localhost:5080/api/v1/crawls
 curl -H "X-Api-Key: $DASHBOARD_API_KEY" http://localhost:5080/api/v1/crawls/{token}
 curl -H "X-Api-Key: $DASHBOARD_API_KEY" http://localhost:5080/api/v1/crawls/{token}/content
 ```
 
-`scope` is `page` or `site`. `renderJs` renders the page with Chrome. `conversationId` is a UUID your client makes once per conversation; repeating a request with it returns the same crawl. A `site` takes a `linkLimit`; a `page` takes none. The cleaned Markdown is at
+`renderJs` renders the page with Chrome. `conversationId` is a UUID your client makes once per conversation; repeating a request with it returns the same crawl. The cleaned Markdown is at
 `/api/v1/crawls/{token}/content`. See [docs/api-contract.md](docs/api-contract.md).
 
 ## Interesting parts

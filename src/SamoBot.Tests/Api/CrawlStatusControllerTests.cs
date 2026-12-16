@@ -55,7 +55,7 @@ public class CrawlStatusControllerTests
 
         var body = await Status(job);
 
-        (body.Status, body.Done, body.Limit, body.Scope, body.JobId).Should().Be(("running", false, 500, "spider", 5));
+        (body.Status, body.Done, body.Limit, body.JobId).Should().Be(("running", false, 500, 5));
         RetryAfter.Should().Be("2");
     }
 

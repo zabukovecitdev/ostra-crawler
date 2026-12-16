@@ -40,32 +40,26 @@ Compose reads `.env` next to `compose.yaml` (copy `.env.example`).
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `minioadmin` | RustFS credentials and `MinIO:AccessKey`, `MinIO:SecretKey` |
 | `MEILI_MASTER_KEY` | `masterKey` | Meilisearch master key and `Meilisearch:ApiKey` |
 | `CHROME_RENDERING_ENABLED` | `false` | `ChromeRendering:Enabled` of the worker |
-| `CRAWLER_MAX_URLS_PER_JOB` | `50000` | `Crawler:MaxUrlsPerJob` (see [Crawl scopes](#crawl-scopes)) |
+| `CRAWLER_MAX_URLS_PER_JOB` | `50000` | `Crawler:MaxUrlsPerJob` (see [What a crawl fetches](#what-a-crawl-fetches)) |
 
-## Crawl scopes
+## What a crawl fetches
 
-`POST /api/v1/crawls` starts a crawl with a scope, `page` or `site`; see [ADR 0021](adr/0021-crawl-scopes.md). The scopes are fixed in
-code, so there is nothing to configure. `renderJs` switches Chrome rendering on for the crawl (the worker needs
-`ChromeRendering:Enabled`).
-
-| Scope | Settings |
-|---|---|
-| `page` | The seed alone (`MaxDepth` 0), redirects of the seed may lead to any host, the status shows the one page as its result. A request may change nothing else |
-| `site` | Seeded from the sitemaps of the host, then links on that host only, redirects of the seed may lead to the `www.` or bare form of the host. A request may set `linkLimit` |
+`POST /api/v1/crawls` fetches exactly the requested URL: no depth, no links followed, no sitemap; see
+[ADR 0021](adr/0021-one-url-per-crawl.md). A redirect of the URL may lead to any host. `renderJs` switches Chrome rendering on for the
+crawl (the worker needs `ChromeRendering:Enabled`). Robots rules, directives and per-host pacing apply as always.
 
 The limits of the server are in `Crawler`:
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `MaxUrlsPerJob` | `50000` | The ceiling of the URL limit of every crawl . A crawl without a limit gets it. Environment variable `Crawler__MaxUrlsPerJob`, `CRAWLER_MAX_URLS_PER_JOB` in `.env` |
-| `MaxLinkLimit` | `10000` | The largest `linkLimit` of a request |
 
 The API reads the limits when it creates the job, so set them on the `api` service; `compose.yaml` passes
 `Crawler__MaxUrlsPerJob` to the `api` and the `worker`. The settings are stored on the job, so changing a limit affects new crawls only.
 
 ### Sitemap seeding and the upgrade to the crawl modes
 
-A crawl with `SeedFromSitemap` (the `site` scope) waits for the sitemaps of its hosts. The
+A crawl with `SeedFromSitemap` (a job made before ADR 0021) waits for the sitemaps of its hosts. The
 `SiteSeedBatchHandler` loop of the worker does that every second: it requests a sitemap walk for each host the crawl still waits
 for, and adds the sitemap URLs once every host is read, up to the URL limit of the crawl. It seeds one host at a time in chunks of
 5,000 URLs, with a progress row per job and host (`JobSeedHosts`). The API takes no part, so a worker must be running for such a
@@ -154,9 +148,8 @@ dotnet test src/SamoBot.Tests --filter "Category=Integration"   # needs Docker
 ```
 
 `scripts/smoke-test.sh` checks a running stack end to end: the API probes, the API key, a crawl of one public page
-(`https://example.com/` by default, `SMOKE_URL` and `SMOKE_QUERY` change it), search, the stored page and its Markdown, the two crawl scopes
-through `POST /api/v1/crawls` (the whole site check asserts that the crawl completes and was seeded, not what the sitemap holds;
-the limited site check crawls `SMOKE_SPIDER_URL`, an IANA page, with a link limit of 3 and asserts the limit), and the MCP tools. It needs internet access and `DASHBOARD_API_KEY` from `.env`:
+(`https://example.com/` by default, `SMOKE_URL` and `SMOKE_QUERY` change it), search, the stored page and its Markdown, the crawl
+through `POST /api/v1/crawls` (it asserts that only the requested page was fetched), and the MCP tools. It needs internet access and `DASHBOARD_API_KEY` from `.env`:
 
 ```bash
 docker compose up -d --build

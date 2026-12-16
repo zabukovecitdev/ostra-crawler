@@ -24,7 +24,7 @@ public class ApiJsonContractTests
         var json = Serialize(CrawlStatusDto.From(job, new CrawlStatus("running", false, null, null), JobLinkSummary.Empty, null));
 
         json.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(
-            "token", "jobId", "scope", "url", "status", "done", "createdAt", "startedAt", "completedAt", "counts", "limit",
+            "token", "jobId", "url", "status", "done", "createdAt", "startedAt", "completedAt", "counts", "limit",
             "settings", "sitemap", "result", "error");
         var settings = json.GetProperty("settings");
         settings.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(SettingsFields);

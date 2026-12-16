@@ -25,6 +25,6 @@ Each record names the code it is about, so `grep` for a symbol finds its reasons
 | [0018](0018-crawl-modes.md) | Crawl modes (superseded by 0021) |
 | [0019](0019-remove-the-dashboard.md) | Remove the dashboard |
 | [0020](0020-remove-analytics.md) | Remove analytics |
-| [0021](0021-crawl-scopes.md) | Crawl scopes |
+| [0021](0021-one-url-per-crawl.md) | One URL per crawl |
 
 New record: copy the shape of an existing one (Status, Context, Decision, Consequences) and add a row above.
