@@ -32,16 +32,6 @@ public class ApiJsonContractTests
     }
 
     [Fact]
-    public void JobPageHasAStringStatusAndTheFieldsTheDashboardReads()
-    {
-        var json = Serialize(new JobPage { Id = 1, Host = "a.example", Url = "https://a.example/", Status = UrlStatus.InFlight, Depth = 1 });
-
-        json.GetProperty("status").GetString().Should().Be("InFlight");
-        json.EnumerateObject().Select(p => p.Name).Should().Contain(
-            ["id", "host", "url", "normalizedUrl", "status", "crawlJobId", "depth", "useJsRendering"]);
-    }
-
-    [Fact]
     public void StoredEventIsFlatAndCarriesTheCursorId()
     {
         var json = Serialize(CrawlEventEnvelope.Build(3, 1, "FetchStarted", TestData.Now, """{"url":"https://a.example/","depth":2}"""));

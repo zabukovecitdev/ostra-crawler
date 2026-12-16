@@ -86,18 +86,18 @@ public class CrawlJobTests(PostgresFixture postgres, InfrastructureFixture infra
         PostgresTestData.Rows<T>(postgres.DataSource, sql, parameters);
 
     [Fact]
-    public async Task CrawlingTheStubSiteFollowsTheRulesOfTheDesign()
+    public async Task CrawlingTheSeedsOfTheStubSiteFetchesOnlyThemAndFollowsTheRulesOfTheDesign()
     {
         await using var site = await StubSite.Start();
         await using var provider = Build();
         var service = provider.GetRequiredService<CrawlJobService>();
-        var job = CrawlJob.Create(TestJobs.Custom(null, [$"{site.BaseUrl}/"], null, null, false), _time.GetUtcNow()).Value;
+        var job = CrawlJob.Create(TestJobs.Custom(null, [$"{site.BaseUrl}/", $"{site.BaseUrl}/private/secret", $"{site.BaseUrl}/boom"], 0, null, false), _time.GetUtcNow()).Value;
         var jobId = await provider.GetRequiredService<ICrawlJobRepository>().Insert(job, default);
         (await service.Start(jobId, default)).IsSuccess.Should().BeTrue();
 
         await RunUntilCompleted(provider, jobId);
 
-        var expected = StubSite.SuccessfulPaths.Select(path => $"{site.BaseUrl}{path}").ToList();
+        var expected = new List<string> { $"{site.BaseUrl}/" };
         await AssertEachAllowedPageHasOneSuccessfulFetch(expected);
         await AssertTheDisallowedPageIsNeverFetched(site);
         await AssertTheFailingPageEndsDisabled(site);
@@ -154,7 +154,7 @@ public class CrawlJobTests(PostgresFixture postgres, InfrastructureFixture infra
         stats.NumberOfDocuments.Should().Be(pageCount);
 
         await using var provider = Build();
-        var hits = await provider.GetRequiredService<ISearchQuery>().Search("Page 7", 5, default);
-        hits.Should().Contain(hit => hit.Title == "Page 7");
+        var hits = await provider.GetRequiredService<ISearchQuery>().Search("Home", 5, default);
+        hits.Should().Contain(hit => hit.Title == "Home");
     }
 }

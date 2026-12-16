@@ -94,21 +94,18 @@ public class PostgresParseBacklogTests(PostgresFixture postgres) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task CompleteStoresThePageAddsLinksAndMarksTheFetchParsed()
+    public async Task CompleteStoresThePageAndMarksTheFetchParsed()
     {
-        var (job, urlId) = await JobWithUrl();
+        var (_, urlId) = await JobWithUrl();
         await PostgresTestData.InsertFetch(postgres.DataSource, urlId);
         var fetch = (await Queue().Claim(10, Lease, default)).Single();
-        var page = new ParsedPage { Title = "Hello", BodyText = "Body", Links = [new ParsedLink { Url = "/x" }] };
-        var links = new[] { new NewUrl(job, "https://a.example/x", "https://a.example/x", "a.example", 1) };
+        var page = new ParsedPage { Title = "Hello", BodyText = "Body", };
 
-        await Queue().Complete(fetch, new ParseResult(page, PagePolicy.Default, links, []), default);
+        await Queue().Complete(fetch, new ParseResult(page, PagePolicy.Default), default);
 
         var doc = await PostgresTestData.Row(postgres.DataSource, """SELECT * FROM "ParsedDocuments" WHERE "UrlFetchId" = @id""", new { id = fetch.FetchId });
         ((string)doc.Title).Should().Be("Hello");
         ((object?)doc.IndexedAt).Should().BeNull();
-        var child = await PostgresTestData.Row(postgres.DataSource, """SELECT * FROM "DiscoveredUrls" WHERE "NormalizedUrl" = 'https://a.example/x'""");
-        ((int)child.Depth).Should().Be(1);
         var fetchRow = await PostgresTestData.Row(postgres.DataSource, """SELECT * FROM "UrlFetches" WHERE "Id" = @id""", new { id = fetch.FetchId });
         ((DateTimeOffset)fetchRow.ParsedAt).Should().Be(TestData.Now);
         ((object?)fetchRow.LeaseUntil).Should().BeNull();
@@ -123,8 +120,8 @@ public class PostgresParseBacklogTests(PostgresFixture postgres) : IAsyncLifetim
         var fetch = (await Queue().Claim(10, Lease, default)).Single();
         var page = new ParsedPage { Title = new string('t', 900), Language = "en-US-x-very-long" };
 
-        await Queue().Complete(fetch, new ParseResult(page, PagePolicy.Default, [], []), default);
-        await Queue().Complete(fetch, new ParseResult(page, PagePolicy.Default, [], []), default);
+        await Queue().Complete(fetch, new ParseResult(page, PagePolicy.Default), default);
+        await Queue().Complete(fetch, new ParseResult(page, PagePolicy.Default), default);
 
         var count = await PostgresTestData.Scalar<long>(postgres.DataSource, """SELECT count(*) FROM "ParsedDocuments" """);
         var title = await PostgresTestData.Scalar<string>(postgres.DataSource, """SELECT "Title" FROM "ParsedDocuments" """);
@@ -143,7 +140,7 @@ public class PostgresParseBacklogTests(PostgresFixture postgres) : IAsyncLifetim
             Index = false, Archive = false, SnippetMaxLength = 20, IndexUntil = TestData.Now.AddDays(3), Directives = ["noindex (meta robots)"]
         };
 
-        await Queue().Complete(fetch, new ParseResult(new ParsedPage { Title = "T" }, policy, [], []), default);
+        await Queue().Complete(fetch, new ParseResult(new ParsedPage { Title = "T" }, policy), default);
 
         var pending = await new PostgresIndexBacklog(postgres.DataSource, _time).Claim(10, TimeSpan.FromMinutes(5), default);
         pending.Single().Policy.Should().BeEquivalentTo(policy);

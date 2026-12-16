@@ -69,13 +69,12 @@ public class HtmlAgilityPackParserTests
     }
 
     [Fact]
-    public void ParseOfMarkdownExtractsHeadingsTextAndLinks()
+    public void ParseOfMarkdownExtractsHeadingsAndText()
     {
         var page = Parse(MarkdownPage, "text/markdown");
 
         page.Headings.Should().Equal(new ParsedHeading(1, "Welcome"), new ParsedHeading(2, "Install"));
         page.BodyText.Should().Contain("Some bold text and a link").And.NotContain("title:").And.NotContain("/docs/other");
-        page.Links.Should().ContainSingle(l => l.Url == "/docs/next" && l.LinkText == "link");
     }
 
     [Fact]
@@ -107,12 +106,10 @@ public class HtmlAgilityPackParserTests
     }
 
     [Fact]
-    public void ParseExtractsLinksAndImagesAndSkipsEntriesWithoutTarget()
+    public void ParseExtractsImagesAndSkipsEntriesWithoutTarget()
     {
         var page = Parse(Page);
 
-        page.Links.Should().ContainSingle().Which.Should().BeEquivalentTo(
-            new ParsedLink { Url = "/about", LinkText = "About us", Rel = "nofollow", Title = "About us" });
         page.Images.Should().ContainSingle().Which.Should().BeEquivalentTo(
             new ParsedImage { Src = "/logo.png", Alt = "Logo", Width = "10", Height = "20" });
     }
@@ -145,7 +142,6 @@ public class HtmlAgilityPackParserTests
         var page = Parse(string.Empty);
 
         page.Title.Should().BeEmpty();
-        page.Links.Should().BeEmpty();
         page.BodyText.Should().BeEmpty();
         page.MetaTags.Should().BeEmpty();
         page.BaseHref.Should().BeEmpty();
@@ -158,7 +154,6 @@ public class HtmlAgilityPackParserTests
 
         page.BodyText.Should().Be("User-agent notes <not a tag> & more");
         page.Title.Should().BeEmpty();
-        page.Links.Should().BeEmpty();
     }
 
     [Fact]
@@ -167,29 +162,6 @@ public class HtmlAgilityPackParserTests
         var page = Parse("<!doctype html><html><head><title>Wrong type</title></head><body><a href=\"/x\">x</a></body></html>", "text/plain");
 
         page.Title.Should().Be("Wrong type");
-        page.Links.Should().ContainSingle(l => l.Url == "/x");
     }
 
-    [Fact]
-    public void ParseOfPlainTextFindsTheMarkdownLinksOfAnLlmsTxtFile()
-    {
-        const string llmsTxt = """
-            # Docs
-
-            > The documentation index.
-
-            ## Documentation sets
-            - [API guides](https://a.example/api/llms.txt): Quickstart and reference
-            - [Blog](/blog/llms.txt)
-            - ![Logo](/logo.png)
-
-            See https://a.example/changelog for news, or write to team@a.example.
-            """;
-
-        var page = Parse(llmsTxt, "text/plain; charset=utf-8");
-
-        page.Links.Select(l => l.Url).Should().Equal("https://a.example/api/llms.txt", "/blog/llms.txt", "https://a.example/changelog");
-        page.Links[0].LinkText.Should().Be("API guides");
-        page.BodyText.Should().Contain("Documentation sets");
-    }
 }

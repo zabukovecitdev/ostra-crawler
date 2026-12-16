@@ -153,6 +153,5 @@ public class LinkStatusDescriberTests
     public void ReadModelRowsStartEmpty()
     {
         (new JobLinkFacts().Url, new JobLinkFacts().Host).Should().Be((string.Empty, string.Empty));
-        (new JobPage().Url, new JobPage().Host).Should().Be((string.Empty, string.Empty));
     }
 }

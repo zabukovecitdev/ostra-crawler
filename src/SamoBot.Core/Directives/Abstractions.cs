@@ -12,16 +12,6 @@ public interface IPagePolicyRule
     PagePolicy Apply(PagePolicy policy, PageContext page, IReadOnlyList<RobotsDirective> directives);
 }
 
-public interface ILinkFollowRule
-{
-    bool Allows(ParsedLink link, PageContext page);
-}
-
-public interface IRedirectSource
-{
-    IEnumerable<Uri> Targets(PageContext page);
-}
-
 public interface ICanonicalSource
 {
     Uri? Find(PageContext page);

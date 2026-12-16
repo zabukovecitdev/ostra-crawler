@@ -193,21 +193,6 @@ public class PostgresJobLinkTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ARequeuedLinkKeepsItsLastFetchForThePage()
-    {
-        var job = await PostgresTestData.InsertJob(postgres.DataSource, "Running");
-        var url = await Url(job, "page");
-        await Parsed(await Fetch(url), indexed: true);
-        var pages = new PostgresPageReader(postgres.DataSource);
-
-        await Frontier.Requeue(job, RequeueScope.All, default);
-
-        var page = (await pages.FindPage(url, default)).Value;
-        page.StatusCode.Should().Be(200);
-        page.Parsed!.Title.Should().Be("Title");
-    }
-
-    [Fact]
     public async Task ARequeuedLinkIsQueuedAndCountedAsWaitingUntilItIsFetchedAgain()
     {
         var job = await PostgresTestData.InsertJob(postgres.DataSource, "Running");

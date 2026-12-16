@@ -5,13 +5,6 @@ namespace SamoBot.Core.Parsing;
 
 public static class LinkResolver
 {
-    public static IReadOnlyList<string> Resolve(Uri pageUrl, IEnumerable<ParsedLink> links) =>
-        links
-            .Select(link => ResolveOne(pageUrl, link.Url))
-            .OfType<string>()
-            .Distinct()
-            .ToList();
-
     public static string? Normalize(Uri url) => ResolveOne(url, url.AbsoluteUri);
 
     public static string? ResolveOne(Uri pageUrl, string href)

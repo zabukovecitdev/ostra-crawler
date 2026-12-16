@@ -9,8 +9,8 @@ Every stage does the same three steps: claim rows with a lease, do the work, rec
 
 - **Crawl:** a claim takes at most one due URL for each host and locks the host row. The host row also holds the
   delay until the next request, so politeness needs no extra service.
-- **Parse:** a claim leases stored fetches with `FOR UPDATE SKIP LOCKED`. One transaction stores the page, replaces the links of
-  the page in `Links` (all of them, for the link lists of the dashboard), adds the in-scope links and marks the fetch parsed.
+- **Parse:** a claim leases stored fetches with `FOR UPDATE SKIP LOCKED`. One transaction stores the page and its policy and marks the fetch parsed. No link of the page is queued
+  or stored ([ADR 0023](adr/0023-remove-link-following.md)).
 - **Index:** pages with no `IndexedAt` go to Meilisearch in one batch. Indexing is idempotent.
 
 - **Stored formats:** HTML, Markdown and plain text (`StoredMediaTypes`). Page requests send `Accept` with HTML and
@@ -118,15 +118,13 @@ the directives interpret it and produce a `PagePolicy` per page, which is stored
 |---|---|---|
 | `<meta name="robots">`, `<meta name="samobot">` (any case) | `Sources/MetaRobotsTagSource` | directives for the rules |
 | `X-Robots-Tag` header, with `samobot:` / other-crawler scoping | `Sources/XRobotsTagSource` | directives for the rules |
-| `nofollow`, `none` | `Rules/NoFollowRule` | no links of the page are queued |
+| `nofollow`, `none` | `Rules/NoFollowRule` | kept in the stored policy; nothing follows links any more |
 | `noindex`, `none` | `Rules/NoIndexRule` | kept out of search, removed if indexed before |
 | `nosnippet`, `max-snippet: N` | `Rules/NoSnippetRule`, `Rules/MaxSnippetRule` | search snippet hidden or cut to N characters |
 | `noarchive` | `Rules/NoArchiveRule` | `GET /crawls/{token}/content` lists the page under `skipped` |
 | `unavailable_after: DATE` | `Rules/UnavailableAfterRule` | hidden from search from that time (search filter on `indexUntil`) |
-| canonical naming another page | `Canonical/*`, `Rules/NonCanonicalPageRule`, `Links/CanonicalTargetSource` | the copy is not indexed; the canonical URL is queued |
-| `rel="nofollow"` / `"sponsored"` / `"ugc"` on a link | `Links/RelLinkRule` | that link is stored but not queued |
-| `<meta http-equiv="refresh" content="N; url=...">` | `Links/MetaRefreshSource` | target queued like a redirect (same depth, even with nofollow) |
-| `<base href>` | `PageContextFactory` | relative links, canonical and refresh targets resolve against it |
+| canonical naming another page | `Canonical/*`, `Rules/NonCanonicalPageRule` | the copy is not indexed |
+| `<base href>` | `PageContextFactory` | the canonical resolves against it |
 
 The strictest value wins when sources disagree. **To change behaviour, add or remove a class in `AddCrawlDirectives`**
 (`DirectivesServiceCollectionExtensions.cs`); nothing else changes:
@@ -134,8 +132,7 @@ The strictest value wins when sources disagree. **To change behaviour, add or re
 - a new place directives come from: implement `IRobotsDirectiveSource` (and `IResponseHeaderConsumer` if it reads a header:
   the fetchers then keep that header automatically);
 - a new directive or signal: implement `IPagePolicyRule`, or derive from `DirectiveRule("name")`;
-- a new per-link rule: implement `ILinkFollowRule`; which `rel` values block is an argument of `RelLinkRule`;
-- a new redirect-like target: implement `IRedirectSource`; a new canonical source: implement `ICanonicalSource`.
+- a new canonical source: implement `ICanonicalSource`.
 
 A new kind of decision (a new `PagePolicy` property) also needs the place that enforces it, such as the indexer or the API.
 

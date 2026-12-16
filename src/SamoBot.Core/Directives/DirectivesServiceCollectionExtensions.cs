@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using SamoBot.Core.Directives.Canonical;
-using SamoBot.Core.Directives.Links;
 using SamoBot.Core.Directives.Rules;
 using SamoBot.Core.Directives.Sources;
 
@@ -10,8 +9,8 @@ public static class DirectivesServiceCollectionExtensions
 {
     private static readonly Type[] DirectiveInterfaces =
     [
-        typeof(IRobotsDirectiveSource), typeof(IPagePolicyRule), typeof(ILinkFollowRule),
-        typeof(IRedirectSource), typeof(ICanonicalSource), typeof(IResponseHeaderConsumer)
+        typeof(IRobotsDirectiveSource), typeof(IPagePolicyRule),
+        typeof(ICanonicalSource), typeof(IResponseHeaderConsumer)
     ];
 
     public static IServiceCollection AddCrawlDirectives(this IServiceCollection services) => services
@@ -26,13 +25,9 @@ public static class DirectivesServiceCollectionExtensions
         .AddDirective(new NoArchiveRule())
         .AddDirective(new UnavailableAfterRule())
         .AddDirective(new NonCanonicalPageRule())
-        .AddDirective(new RelLinkRule("nofollow", "sponsored", "ugc"))
-        .AddDirective(new MetaRefreshSource())
-        .AddDirective(new CanonicalTargetSource())
         .AddSingleton<ResponseHeaderSelection>()
         .AddSingleton<PageContextFactory>()
-        .AddSingleton<PagePolicyEvaluator>()
-        .AddSingleton<LinkSelector>();
+        .AddSingleton<PagePolicyEvaluator>();
 
     public static IServiceCollection AddDirective(this IServiceCollection services, object directive)
     {
