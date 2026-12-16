@@ -11,7 +11,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Ostra.Crawler.Api.Authentication;
 using Ostra.Crawler.Api.Contracts;
-using Ostra.Crawler.Api.Controllers;
 using Ostra.Crawler.Api.Hosting;
 
 namespace Ostra.Crawler.Tests.Api;

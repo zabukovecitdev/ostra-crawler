@@ -28,5 +28,6 @@ Each record names the code it is about, so `grep` for a symbol finds its reasons
 | [0021](0021-one-url-per-crawl.md) | One URL per crawl |
 | [0022](0022-remove-sitemaps.md) | Remove the sitemap subsystem |
 | [0023](0023-remove-link-following.md) | Remove link following |
+| [0024](0024-minimal-api-crawl-endpoints.md) | The API is one minimal-API group |
 
 New record: copy the shape of an existing one (Status, Context, Decision, Consequences) and add a row above.

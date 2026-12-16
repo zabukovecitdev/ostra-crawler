@@ -1,6 +1,7 @@
 using Microsoft.OpenApi.Models;
 using Ostra.Crawler.Api.Authentication;
 using Ostra.Crawler.Api.Contracts;
+using Ostra.Crawler.Api.Crawls;
 using Ostra.Crawler.Api.Hosting;
 using Ostra.Crawler.Api.Mcp;
 using Ostra.Crawler.Adapters;
@@ -20,7 +21,6 @@ builder.Services.AddOstraCrawlerAuth(builder.Configuration);
 builder.Services.AddOstraCrawlerForwardedHeaders(builder.Configuration);
 builder.Services.AddOstraCrawlerRateLimiting(builder.Configuration);
 
-builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -61,7 +61,7 @@ app.UseOstraCrawlerAuthentication();
 app.UseOstraCrawlerRateLimiting();
 app.UseOstraCrawlerAuthorization();
 
-app.MapControllers();
+app.MapCrawlEndpoints();
 app.MapOstraCrawlerMcp();
 app.MapOstraCrawlerHealth();
 

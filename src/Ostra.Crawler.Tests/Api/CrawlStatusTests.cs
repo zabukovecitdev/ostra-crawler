@@ -1,8 +1,7 @@
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Ostra.Crawler.Api.Contracts;
-using Ostra.Crawler.Api.Controllers;
 using Ostra.Crawler.Api.Crawls;
 using Ostra.Crawler.Core.Domain;
 using Ostra.Crawler.Core.Jobs;
@@ -10,21 +9,18 @@ using Ostra.Crawler.Tests.Fakes;
 
 namespace Ostra.Crawler.Tests.Api;
 
-public class CrawlStatusControllerTests
+public class CrawlStatusTests
 {
     private const int Ceiling = 777;
 
     private readonly FakeCrawlJobRepository _jobs = new();
     private readonly FakeJobLinkReader _links = new();
-    private readonly CrawlStatusController _status;
+    private readonly CrawlProgressReader _progress;
+    private readonly DefaultHttpContext _http = new();
 
-    public CrawlStatusControllerTests()
+    public CrawlStatusTests()
     {
-        _status = new CrawlStatusController(new CrawlProgressReader(_jobs, _links))
-        {
-            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
-        };
-        _status.Url = new FakeUrlHelper(_status.ControllerContext);
+        _progress = new CrawlProgressReader(_jobs, _links);
     }
 
     private CrawlJob AddJob(string mode, CrawlJobStatus status, int? maxUrls = null)
@@ -38,15 +34,17 @@ public class CrawlStatusControllerTests
 
     private async Task<CrawlStatusDto> Status(CrawlJob job)
     {
-        var result = await _status.Get(job.Token);
-        return result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeOfType<CrawlStatusDto>().Subject;
+        var result = await Get(job.Token);
+        return result.Should().BeOfType<Ok<CrawlStatusDto>>().Which.Value!;
     }
 
-    private string RetryAfter => _status.Response.Headers.RetryAfter.ToString();
+    private Task<IResult> Get(Guid token) => CrawlHandlers.Status(token, _http.Response, _progress, CancellationToken.None);
+
+    private string RetryAfter => _http.Response.Headers.RetryAfter.ToString();
 
     [Fact]
     public async Task GetOfAnUnknownTokenReturns404() =>
-        (await _status.Get(Guid.NewGuid())).Should().BeAssignableTo<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status404NotFound);
+        (await Get(Guid.NewGuid())).Should().BeOfType<ResultExtensions.ProblemResult>().Which.StatusCode.Should().Be(StatusCodes.Status404NotFound);
 
     [Fact]
     public async Task GetOfARunningJobReturns200WithRetryAfter()
@@ -84,7 +82,7 @@ public class CrawlStatusControllerTests
         var body = await Status(AddJob("spider", CrawlJobStatus.Cancelled));
 
         (body.Status, body.Done, body.Error).Should().Be(("cancelled", true, (string?)null));
-        _status.Response.Headers.ContainsKey("Retry-After").Should().BeFalse();
+        _http.Response.Headers.ContainsKey("Retry-After").Should().BeFalse();
     }
 
     [Fact]
@@ -119,7 +117,7 @@ public class CrawlStatusControllerTests
         var body = await Status(job);
 
         (body.Status, body.Done, body.Limit, body.Result).Should().Be(("completed", true, (int?)Ceiling, (CrawlResultDto?)null));
-        _status.Response.Headers.ContainsKey("Retry-After").Should().BeFalse();
+        _http.Response.Headers.ContainsKey("Retry-After").Should().BeFalse();
     }
 
     [Fact]
@@ -130,7 +128,7 @@ public class CrawlStatusControllerTests
 
         var body = await Status(job);
 
-        var content = FakeUrlHelper.Path("CrawlContent", "Get", new { token = job.Token });
+        var content = $"/api/v1/crawls/{job.Token}/content";
         body.Result.Should().Be(new CrawlResultDto(31, "https://a.example/", "Home", 200, true, null, content));
         body.Error.Should().BeNull();
     }

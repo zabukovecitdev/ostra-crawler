@@ -1,9 +1,9 @@
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http.HttpResults;
+using System.Security.Claims;
 using Microsoft.Extensions.Time.Testing;
 using Ostra.Crawler.Api.Contracts;
-using Ostra.Crawler.Api.Controllers;
 using Ostra.Crawler.Api.Crawls;
 using Ostra.Crawler.Core.Domain;
 using Ostra.Crawler.Core.Jobs;
@@ -11,54 +11,47 @@ using Ostra.Crawler.Tests.Fakes;
 
 namespace Ostra.Crawler.Tests.Api;
 
-public class CrawlsControllerTests
+public class CrawlStartTests
 {
     private static readonly Guid Conversation = Guid.Parse("11111111-1111-1111-1111-111111111111");
 
-    private const string StatusPath = "/CrawlStatus/Get/";
-
     private readonly FakeCrawlJobRepository _jobs = new();
     private readonly FakeUrlFrontier _frontier = new();
-    private readonly CrawlsController _controller;
+    private readonly CrawlStarter _starter;
 
-    public CrawlsControllerTests()
+    public CrawlStartTests()
     {
         var limits = new CrawlLimits { MaxUrlsPerJob = 777 };
         var service = new CrawlJobService(_jobs, _frontier, new FakeEventPublisher(), new FakeTimeProvider(TestData.Now), limits);
-        _controller = new CrawlsController(new CrawlStarter(service));
-        Wire(_controller);
+        _starter = new CrawlStarter(service);
     }
 
-    private static void Wire(ControllerBase controller)
-    {
-        controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
-        controller.Url = new FakeUrlHelper(controller.ControllerContext);
-    }
+    private Task<IResult> Start(CreateCrawlRequest request) =>
+        CrawlHandlers.Start(request, new ClaimsPrincipal(), _starter, CancellationToken.None);
 
     private static CreateCrawlRequest Request(string url = "https://a.example/") =>
         new() { ConversationId = Conversation, Url = url };
 
-    private static ValidationProblemDetails Problem(IActionResult result) =>
-        result.Should().BeOfType<BadRequestObjectResult>().Which.Value.Should().BeOfType<ValidationProblemDetails>().Subject;
+    private static ValidationProblem Problem(IResult result) => result.Should().BeOfType<ValidationProblem>().Subject;
 
     [Fact]
     public async Task CreateReturns202WithTheTokenAndTheLocationOfTheStatusAction()
     {
-        var result = await _controller.Create(Request());
+        var result = await Start(Request());
 
-        var accepted = result.Should().BeOfType<AcceptedAtActionResult>().Subject;
-        var body = accepted.Value.Should().BeOfType<CrawlStartedDto>().Subject;
+        var accepted = result.Should().BeOfType<Accepted<CrawlStartedDto>>().Subject;
+        var body = accepted.Value!;
         body.Status.Should().Be("running");
         body.Token.Should().NotBeEmpty();
-        body.StatusUrl.Should().Be($"{StatusPath}{body.Token}");
-        (accepted.ActionName, accepted.ControllerName).Should().Be(("Get", "CrawlStatus"));
+        body.StatusUrl.Should().Be($"/api/v1/crawls/{body.Token}");
+        accepted.Location.Should().Be(body.StatusUrl);
         _frontier.AddedSeeds.Should().NotBeEmpty();
     }
 
     [Fact]
     public async Task CreateStoresASinglePageJobThatFollowsNoLinks()
     {
-        await _controller.Create(Request());
+        await Start(Request());
 
         var job = _jobs.Saved.Should().ContainSingle().Subject;
         (job.Mode, job.Settings.MaxDepth).Should().Be(("page", 0));
@@ -69,9 +62,9 @@ public class CrawlsControllerTests
     [InlineData("")]
     public async Task CreateReturns400ForAnInvalidUrl(string url)
     {
-        var result = await _controller.Create(Request(url));
+        var result = await Start(Request(url));
 
-        Problem(result).Errors.Keys.Should().Equal("url");
+        Problem(result).ProblemDetails.Errors.Keys.Should().Equal("url");
         _jobs.Saved.Should().BeEmpty();
     }
 
@@ -80,7 +73,7 @@ public class CrawlsControllerTests
     {
         _frontier.AddSeedsFails = true;
 
-        var act = () => _controller.Create(Request());
+        var act = () => Start(Request());
 
         await act.Should().ThrowAsync<InvalidOperationException>();
         _jobs.Saved.Should().ContainSingle().Which.Status.Should().Be(CrawlJobStatus.Cancelled);
