@@ -7,8 +7,6 @@ namespace SamoBot.Tests.Jobs;
 
 public class CrawlStatusServiceTests
 {
-    private static readonly DateTimeOffset Now = TestData.Now;
-
     private static readonly CrawlSettings Page = TestPresets.Settings("page");
     private static readonly CrawlSettings Site = TestPresets.Settings("site") with { MaxUrls = 50_000 };
     private static readonly CrawlSettings Spider = TestPresets.Settings("spider");
@@ -16,8 +14,8 @@ public class CrawlStatusServiceTests
     private static JobLinkFacts Link(LinkState state, string? reason = null, int? statusCode = 200) =>
         new() { Id = 9, Url = "https://a.example/", State = state, FailReason = reason, StatusCode = statusCode };
 
-    private static CrawlStatus Describe(CrawlSettings settings, CrawlJobStatus status, JobLinkFacts? link = null, SitemapSeeding? sitemap = null) =>
-        CrawlStatusService.Describe(TestJobs.From(settings, status), link, sitemap);
+    private static CrawlStatus Describe(CrawlSettings settings, CrawlJobStatus status, JobLinkFacts? link = null) =>
+        CrawlStatusService.Describe(TestJobs.From(settings, status), link);
 
     [Theory]
     [InlineData(CrawlJobStatus.Draft, "queued", false)]
@@ -31,41 +29,6 @@ public class CrawlStatusServiceTests
         var result = Describe(Spider, status);
 
         (result.Word, result.Done, result.Error).Should().Be((word, done, (string?)null));
-    }
-
-    [Fact]
-    public void AJobThatSeedsFromTheSitemapIsDiscoveringWhileItsSitemapsAreNotSeeded()
-    {
-        var result = Describe(Site, CrawlJobStatus.Running, sitemap: new SitemapSeeding(false, 0));
-
-        (result.Word, result.Done).Should().Be(("discovering", false));
-    }
-
-    [Fact]
-    public void AJobThatSeedsFromTheSitemapIsRunningOnceItsSitemapsAreSeeded()
-    {
-        var result = Describe(Site, CrawlJobStatus.Running, sitemap: new SitemapSeeding(true, 12));
-
-        result.Word.Should().Be("running");
-        result.Sitemap.Should().Be(new SitemapSeeding(true, 12));
-    }
-
-    [Fact]
-    public void AJobThatSeedsFromTheSitemapWithoutSeedingStateIsJustRunning() =>
-        Describe(Site, CrawlJobStatus.Running).Word.Should().Be("running");
-
-    [Fact]
-    public void AJobThatDoesNotSeedFromTheSitemapIsNeverDiscovering() =>
-        Describe(Spider, CrawlJobStatus.Running, sitemap: new SitemapSeeding(false, 0)).Word.Should().Be("running");
-
-    [Theory]
-    [InlineData(LinkState.Indexed)]
-    [InlineData(LinkState.NotIndexed)]
-    public void ACompletedPageResultJobWithAStoredPageIsCompleted(LinkState state)
-    {
-        var result = Describe(Page, CrawlJobStatus.Completed, Link(state));
-
-        (result.Word, result.Done, result.Error).Should().Be(("completed", true, (string?)null));
     }
 
     [Theory]
@@ -148,17 +111,6 @@ public class CrawlStatusServiceTests
         var result = Describe(DeeperSameHost, CrawlJobStatus.Completed, Link(LinkState.Skipped, "redirect", 301));
 
         result.Error.Should().Be(LinkReasons.OffSiteRedirect);
-    }
-
-    [Fact]
-    public void SeedingOfReportsTheSeedingStateOfAJobThatSeedsFromTheSitemapOnly()
-    {
-        var seeds = new CrawlSettings { SeedFromSitemap = true };
-        var seeded = new CrawlJob { Settings = seeds, SitemapSeededAt = Now, SitemapUrlCount = 40 };
-
-        CrawlStatusService.SeedingOf(seeded).Should().Be(new SitemapSeeding(true, 40));
-        CrawlStatusService.SeedingOf(new CrawlJob { Settings = seeds }).Should().Be(new SitemapSeeding(false, 0));
-        CrawlStatusService.SeedingOf(new CrawlJob()).Should().BeNull();
     }
 
     [Fact]

@@ -6,7 +6,6 @@ using SamoBot.Core.Directives;
 using SamoBot.Core.Indexing;
 using SamoBot.Core.Jobs;
 using SamoBot.Core.Parsing;
-using SamoBot.Core.Sitemaps;
 
 namespace SamoBot.Core;
 
@@ -23,8 +22,7 @@ public static class CoreServiceCollectionExtensions
             .AddParsing()
             .AddIndexing()
             .AddContent()
-            .AddJobs()
-            .AddSitemaps();
+            .AddJobs();
     }
 
     private static IServiceCollection AddContent(this IServiceCollection services) => services
@@ -48,12 +46,4 @@ public static class CoreServiceCollectionExtensions
     private static IServiceCollection AddJobs(this IServiceCollection services) => services
         .AddScoped<CrawlJobService>()
         .AddScoped<JobCompletionHandler>();
-
-    private static IServiceCollection AddSitemaps(this IServiceCollection services) => services
-        .AddSingleton<SitemapEnqueueSchedule>()
-        .AddScoped<SitemapRefresher>()
-        .AddScoped<SiteSeeder>()
-        .AddScoped<SitemapOverviewService>()
-        .AddScoped<SitemapBatchHandler>()
-        .AddScoped<SiteSeedBatchHandler>();
 }

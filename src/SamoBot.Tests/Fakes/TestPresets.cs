@@ -8,7 +8,7 @@ public static class TestPresets
         mode switch
         {
             "page" => CrawlSettings.SinglePage,
-            "site" => new CrawlSettings { SeedFromSitemap = true, RedirectScope = RedirectScope.WwwVariant },
+            "site" => new CrawlSettings { RedirectScope = RedirectScope.WwwVariant },
             _ => new CrawlSettings { MaxDepth = 3, MaxUrls = 500, FollowExternalLinks = true }
         };
 

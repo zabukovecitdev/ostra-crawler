@@ -36,13 +36,8 @@ public static class AdaptersServiceCollectionExtensions
         .AddSingleton<IParseBacklog, PostgresParseBacklog>()
         .AddSingleton<IIndexBacklog, PostgresIndexBacklog>()
         .AddSingleton<ICrawlJobRepository, PostgresCrawlJobRepository>()
-        .AddSingleton<IJobPageReader, PostgresJobPageReader>()
         .AddSingleton<IJobLinkReader, PostgresJobLinkReader>()
-        .AddSingleton<IJobProgressReader, PostgresJobProgressReader>()
         .AddSingleton<IRobotsStore, PostgresRobotsStore>()
-        .AddSingleton<ISitemapStore, PostgresSitemapStore>()
-        .AddSingleton<ISitemapReader, PostgresSitemapReader>()
-        .AddSingleton<ISiteSeedStore, PostgresSiteSeedStore>()
         .AddSingleton<IHostAddressCache>(provider => new MemoryHostAddressCache(ActivatorUtilities.CreateInstance<PostgresHostAddressCache>(provider)))
         .AddSingleton<ICrawlEventPublisher, PostgresCrawlEventPublisher>();
 
@@ -63,10 +58,8 @@ public static class AdaptersServiceCollectionExtensions
         services.AddSafeHttpClient<HttpFetcher>(followRedirects: false);
         services.AddSafeHttpClient<HttpRobotsSource>(followRedirects: true);
 
-        services.AddSafeHttpClient<HttpSitemapSource>(followRedirects: false, decompress: false);
 
         services.AddTransient<IFetcher>(provider => provider.GetRequiredService<HttpFetcher>());
-        services.AddTransient<ISitemapSource>(provider => provider.GetRequiredService<HttpSitemapSource>());
         services.AddTransient<IRobotsSource>(provider => provider.GetRequiredService<HttpRobotsSource>());
         services.AddSingleton<BrowserFetcher>();
         return services.AddSingleton<IFetcher>(provider => provider.GetRequiredService<BrowserFetcher>());

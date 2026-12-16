@@ -7,7 +7,6 @@ using SamoBot.Core.Crawling;
 using SamoBot.Core.Indexing;
 using SamoBot.Core.Jobs;
 using SamoBot.Core.Parsing;
-using SamoBot.Core.Sitemaps;
 using SamoBot.Hosting;
 using SamoBot.Worker;
 
@@ -22,8 +21,6 @@ builder.Services.AddHostedService<PollingWorker<CrawlBatchHandler>>();
 builder.Services.AddHostedService<PollingWorker<ParseBatchHandler>>();
 builder.Services.AddHostedService<PollingWorker<IndexBatchHandler>>();
 builder.Services.AddHostedService<PollingWorker<JobCompletionHandler>>();
-builder.Services.AddHostedService<PollingWorker<SitemapBatchHandler>>();
-builder.Services.AddHostedService<PollingWorker<SiteSeedBatchHandler>>();
 
 var app = builder.Build();
 app.Services.LogIfPrivateAddressesAllowed();

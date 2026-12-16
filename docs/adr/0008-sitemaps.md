@@ -1,6 +1,6 @@
 # 0008. Sitemaps
 
-Status: Accepted
+Status: Superseded by [0022](0022-remove-sitemaps.md)
 
 ## Decision
 

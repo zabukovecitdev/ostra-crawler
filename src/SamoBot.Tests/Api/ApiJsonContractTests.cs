@@ -12,7 +12,7 @@ public class ApiJsonContractTests
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
     private static readonly string[] SettingsFields =
-        ["maxDepth", "maxUrls", "maxRedirects", "followExternalLinks", "seedFromSitemap", "redirectScope", "result"];
+        ["maxDepth", "maxUrls", "maxRedirects", "followExternalLinks", "redirectScope", "result"];
 
     private static JsonElement Serialize<T>(T value) => JsonSerializer.SerializeToElement(value, Web);
 
@@ -21,11 +21,11 @@ public class ApiJsonContractTests
     {
         var job = TestJobs.From(TestPresets.Settings("page"), CrawlJobStatus.Running, "page");
 
-        var json = Serialize(CrawlStatusDto.From(job, new CrawlStatus("running", false, null, null), JobLinkSummary.Empty, null));
+        var json = Serialize(CrawlStatusDto.From(job, new CrawlStatus("running", false, null), JobLinkSummary.Empty, null));
 
         json.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(
             "token", "jobId", "url", "status", "done", "createdAt", "startedAt", "completedAt", "counts", "limit",
-            "settings", "sitemap", "result", "error");
+            "settings", "result", "error");
         var settings = json.GetProperty("settings");
         settings.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(SettingsFields);
         (settings.GetProperty("redirectScope").GetString(), settings.GetProperty("result").GetString()).Should().Be(("anyhost", "page"));

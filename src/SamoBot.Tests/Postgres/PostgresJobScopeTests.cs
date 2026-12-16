@@ -27,7 +27,7 @@ public class PostgresJobScopeTests(PostgresFixture postgres) : IAsyncLifetime
     private Task<IReadOnlyList<string>> Stored() =>
         PostgresTestData.Rows<string>(postgres.DataSource, """SELECT "NormalizedUrl" FROM "DiscoveredUrls" ORDER BY "Id" """);
 
-    private static readonly CrawlSettings Site = new() { SeedFromSitemap = true, RedirectScope = RedirectScope.WwwVariant };
+    private static readonly CrawlSettings Site = new() { RedirectScope = RedirectScope.WwwVariant };
 
     private static readonly CrawlSettings AnyHost = new() { RedirectScope = RedirectScope.AnyHost };
 
@@ -107,20 +107,6 @@ public class PostgresJobScopeTests(PostgresFixture postgres) : IAsyncLifetime
         await Frontier().Complete(seed, new Redirected("https://other.example/").ToUpdate(seed, TestData.Now), null, default);
 
         (await Stored()).Should().Equal("https://a.example/");
-    }
-
-    [Fact]
-    public async Task ASitemapUrlOfAnAnyHostJobThatRedirectsToAnotherHostAddsNoHostAndStoresNoTarget()
-    {
-        var sitemapSettings = new CrawlSettings { SeedFromSitemap = true, RedirectScope = RedirectScope.AnyHost };
-        var job = await PostgresTestData.InsertModeJob(postgres.DataSource, "docs", settings: sitemapSettings);
-        var sitemapUrl = await ClaimOne(job, "https://a.example/from-sitemap", isSeed: false);
-
-        await Frontier().Complete(sitemapUrl, new Redirected("https://foreign.example/").ToUpdate(sitemapUrl, TestData.Now), null, default);
-
-        (await Stored()).Should().Equal("https://a.example/from-sitemap");
-        var hosts = await PostgresTestData.Scalar<string>(postgres.DataSource, """SELECT "AllowedHosts" FROM "CrawlJobs" WHERE "Id" = @job""", new { job });
-        hosts.Should().NotContain("foreign.example");
     }
 
     [Fact]

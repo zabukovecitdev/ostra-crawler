@@ -27,11 +27,11 @@ public class CrawlStatusControllerTests
         _status.Url = new FakeUrlHelper(_status.ControllerContext);
     }
 
-    private CrawlJob AddJob(string mode, CrawlJobStatus status, int? maxUrls = null, int? sitemapUrls = null)
+    private CrawlJob AddJob(string mode, CrawlJobStatus status, int? maxUrls = null)
     {
         var preset = TestPresets.Settings(mode);
         var settings = preset with { MaxUrls = maxUrls ?? preset.MaxUrls ?? Ceiling };
-        var job = TestJobs.From(settings, status, mode, sitemapUrls);
+        var job = TestJobs.From(settings, status, mode);
         _jobs.Add(job);
         return job;
     }
@@ -62,29 +62,11 @@ public class CrawlStatusControllerTests
     [Fact]
     public async Task GetCarriesTheSettingsOfTheJobAsStringsAndNumbers()
     {
-        var job = AddJob("site", CrawlJobStatus.Running, sitemapUrls: 40);
+        var job = AddJob("site", CrawlJobStatus.Running);
 
         var body = await Status(job);
 
-        body.Settings.Should().Be(new CrawlSettingsDto(null, Ceiling, 5, false, true, "wwwvariant", "progress"));
-    }
-
-    [Fact]
-    public async Task GetOfASiteJobReportsDiscoveringUntilItsSitemapsAreSeededThenRunning()
-    {
-        var unseeded = await Status(AddJob("site", CrawlJobStatus.Running));
-        var seeded = await Status(AddJob("site", CrawlJobStatus.Running, sitemapUrls: 40));
-
-        (unseeded.Status, unseeded.Done, unseeded.Sitemap).Should().Be(("discovering", false, (CrawlSitemapDto?)null));
-        (seeded.Status, seeded.Done, seeded.Sitemap).Should().Be(("running", false, new CrawlSitemapDto(true, 40)));
-    }
-
-    [Fact]
-    public async Task GetOfASeededSiteJobWithoutASitemapReportsThatNoneWasFound()
-    {
-        var body = await Status(AddJob("site", CrawlJobStatus.Running, sitemapUrls: 0));
-
-        body.Sitemap.Should().Be(new CrawlSitemapDto(false, 0));
+        body.Settings.Should().Be(new CrawlSettingsDto(null, Ceiling, 5, false, "wwwvariant", "progress"));
     }
 
     [Fact]
@@ -116,7 +98,7 @@ public class CrawlStatusControllerTests
     [Fact]
     public async Task GetOfAJobWithAUrlCapReportsItAsTheLimitWhateverItsMode()
     {
-        var job = AddJob("site", CrawlJobStatus.Running, maxUrls: 50_000, sitemapUrls: 40);
+        var job = AddJob("site", CrawlJobStatus.Running, maxUrls: 50_000);
 
         (await Status(job)).Limit.Should().Be(50_000);
     }
@@ -130,13 +112,13 @@ public class CrawlStatusControllerTests
     }
 
     [Fact]
-    public async Task GetOfACompletedSiteJobCarriesItsLimitAndSitemapAndHasNoRetryAfter()
+    public async Task GetOfACompletedSiteJobCarriesItsLimitAndHasNoRetryAfter()
     {
-        var job = AddJob("site", CrawlJobStatus.Completed, sitemapUrls: 40);
+        var job = AddJob("site", CrawlJobStatus.Completed);
 
         var body = await Status(job);
 
-        (body.Status, body.Done, body.Limit, body.Sitemap, body.Result).Should().Be(("completed", true, (int?)Ceiling, new CrawlSitemapDto(true, 40), (CrawlResultDto?)null));
+        (body.Status, body.Done, body.Limit, body.Result).Should().Be(("completed", true, (int?)Ceiling, (CrawlResultDto?)null));
         _status.Response.Headers.ContainsKey("Retry-After").Should().BeFalse();
     }
 
@@ -170,7 +152,7 @@ public class CrawlStatusControllerTests
     [Fact]
     public async Task GetOfACompletedSiteJobWhoseOnlyLinkRedirectedElsewhereSaysSo()
     {
-        var job = AddJob("site", CrawlJobStatus.Completed, sitemapUrls: 0);
+        var job = AddJob("site", CrawlJobStatus.Completed);
         _links.Links.Add(new JobLinkFacts { Id = 31, Url = "https://a.example/", State = LinkState.Skipped, FailReason = "redirect", StatusCode = 301 });
 
         var body = await Status(job);
@@ -181,7 +163,7 @@ public class CrawlStatusControllerTests
     [Fact]
     public async Task GetOfACompletedSiteJobWithSeveralLinksHasNoError()
     {
-        var job = AddJob("site", CrawlJobStatus.Completed, sitemapUrls: 1);
+        var job = AddJob("site", CrawlJobStatus.Completed);
         _links.Links.Add(new JobLinkFacts { Id = 31, Url = "https://a.example/", State = LinkState.Skipped, FailReason = "redirect", StatusCode = 301 });
         _links.Links.Add(new JobLinkFacts { Id = 32, Url = "https://www.a.example/", State = LinkState.Indexed, StatusCode = 200 });
 
@@ -192,7 +174,7 @@ public class CrawlStatusControllerTests
     public async Task GetOfACompletedSiteJobWithADepthOfZeroNeverShowsAPageAsTheResult()
     {
         var settings = TestPresets.Settings("site") with { MaxDepth = 0, MaxUrls = Ceiling };
-        var job = TestJobs.From(settings, CrawlJobStatus.Completed, "site", sitemapUrls: 2);
+        var job = TestJobs.From(settings, CrawlJobStatus.Completed, "site");
         _jobs.Add(job);
         _links.Links.Add(new JobLinkFacts { Id = 31, Url = "https://a.example/", State = LinkState.Indexed, StatusCode = 200 });
         _links.Links.Add(new JobLinkFacts { Id = 32, Url = "https://a.example/b", State = LinkState.Indexed, StatusCode = 200 });

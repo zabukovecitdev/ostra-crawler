@@ -22,8 +22,6 @@ Gaps worth closing first:
 
 | File | Undetected | What the survivors show |
 |---|---|---|
-| `Sitemaps/CappedReadStream.cs` | 9 / 12 | No test reads past the size limit: the decompression guard can be removed and nothing fails. |
-| `Sitemaps/SitemapParser.cs` | 17 / 62 | Empty and oversized input, the gzip magic check and the `lastmod` child match are not pinned down. |
 | `Crawling/RobotsGate.cs` | 10 / 21 | Caching is untested: removing `Remember` or `cache.Set` (fetch robots.txt on every URL) passes. |
 | `Directives/Rules/DirectiveDate.cs` | 28 / 43 | Only a few date formats and no named time zones (EST, PST, CET ...) are tested; a wrong sign passes. |
 | `Common/UrlNormalizer.cs` | 16 / 78 | Single tracking parameters (`utm_*`, `clickid`) are not tested one by one. The default-port branch may be redundant, because `Uri` already drops default ports. |

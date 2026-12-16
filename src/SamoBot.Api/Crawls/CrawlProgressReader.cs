@@ -20,7 +20,7 @@ public sealed class CrawlProgressReader(ICrawlJobRepository jobs, IJobLinkReader
         var job = found.Value;
         var summaries = await links.Summarize([job.Id], ct);
         var pageLink = await links.FinalLink(job, ct);
-        var status = CrawlStatusService.Describe(job, pageLink, CrawlStatusService.SeedingOf(job));
+        var status = CrawlStatusService.Describe(job, pageLink);
         return Result.Ok(new CrawlProgress(job, status, summaries.GetValueOrDefault(job.Id) ?? JobLinkSummary.Empty, pageLink));
     }
 }

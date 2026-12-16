@@ -15,7 +15,6 @@ public sealed record CrawlSettingsDto(
     int? MaxUrls,
     int MaxRedirects,
     bool FollowExternalLinks,
-    bool SeedFromSitemap,
     string RedirectScope,
     string Result)
 {
@@ -24,7 +23,6 @@ public sealed record CrawlSettingsDto(
         settings.MaxUrls,
         settings.MaxRedirects,
         settings.FollowExternalLinks,
-        settings.SeedFromSitemap,
         settings.RedirectScope.ToString().ToLowerInvariant(),
         settings.Result.ToString().ToLowerInvariant());
 }
@@ -41,8 +39,6 @@ public sealed record CrawlCountsDto(int Discovered, int Fetched, int Stored, int
         links.Failed,
         links.Skipped);
 }
-
-public sealed record CrawlSitemapDto(bool Found, int Urls);
 
 public sealed record CrawlResultDto(
     int PageId,
@@ -75,7 +71,6 @@ public sealed record CrawlStatusDto(
     CrawlCountsDto Counts,
     int? Limit,
     CrawlSettingsDto Settings,
-    CrawlSitemapDto? Sitemap,
     CrawlResultDto? Result,
     string? Error)
 {
@@ -91,10 +86,6 @@ public sealed record CrawlStatusDto(
         CrawlCountsDto.From(links),
         job.Settings.Result == ResultKind.Page ? null : job.Settings.MaxUrls,
         CrawlSettingsDto.From(job.Settings),
-        SitemapOf(status.Sitemap),
         result,
         status.Error);
-
-    private static CrawlSitemapDto? SitemapOf(SitemapSeeding? sitemap) =>
-        sitemap is { Seeded: true } ? new CrawlSitemapDto(sitemap.Urls > 0, sitemap.Urls) : null;
 }

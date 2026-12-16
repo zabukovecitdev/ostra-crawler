@@ -180,19 +180,4 @@ public class PostgresPacingTests(PostgresFixture postgres) : IAsyncLifetime
         hosts.Should().NotBeEmpty();
     }
 
-    [Fact]
-    public async Task JobProgressReportsTheEffectiveDelayAsTheLargerOfBaseAndAdaptive()
-    {
-        var job = await PostgresTestData.InsertJob(postgres.DataSource);
-        await PostgresTestData.InsertUrl(postgres.DataSource, job, "https://a.example/");
-        var reader = new PostgresJobProgressReader(postgres.DataSource);
-
-        var before = (await reader.Read(job, default)).Value;
-        await SetHost("\"LastDelayMs\" = 8000");
-        var adaptive = (await reader.Read(job, default)).Value;
-        await SetHost("\"LastDelayMs\" = 200, \"CrawlDelayMs\" = 3000");
-        var baseWins = (await reader.Read(job, default)).Value;
-
-        (before.CrawlDelayMs, adaptive.CrawlDelayMs, baseWins.CrawlDelayMs).Should().Be((1000, 8000, 3000));
-    }
 }

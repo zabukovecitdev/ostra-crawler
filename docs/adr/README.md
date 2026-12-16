@@ -12,7 +12,7 @@ Each record names the code it is about, so `grep` for a symbol finds its reasons
 | [0005](0005-crawl-directives.md) | Crawl directives |
 | [0006](0006-stored-content-and-markdown.md) | Stored content and Markdown |
 | [0007](0007-search-index.md) | Search index |
-| [0008](0008-sitemaps.md) | Sitemaps |
+| [0008](0008-sitemaps.md) | Sitemaps (superseded by 0022) |
 | [0009](0009-api-security.md) | API security |
 | [0010](0010-postgres-schema-and-sql.md) | PostgreSQL schema, SQL and migrations |
 | [0011](0011-crawl-jobs-and-links.md) | Crawl jobs, links and recrawls |
@@ -26,5 +26,6 @@ Each record names the code it is about, so `grep` for a symbol finds its reasons
 | [0019](0019-remove-the-dashboard.md) | Remove the dashboard |
 | [0020](0020-remove-analytics.md) | Remove analytics |
 | [0021](0021-one-url-per-crawl.md) | One URL per crawl |
+| [0022](0022-remove-sitemaps.md) | Remove the sitemap subsystem |
 
 New record: copy the shape of an existing one (Status, Context, Decision, Consequences) and add a row above.

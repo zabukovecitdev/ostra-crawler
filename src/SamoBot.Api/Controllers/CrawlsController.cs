@@ -37,7 +37,7 @@ public sealed class CrawlsController(CrawlStarter starter) : ControllerBase
     {
         var route = new { token = job.Token };
         var statusUrl = Url.Action(nameof(CrawlStatusController.Get), StatusController, route) ?? string.Empty;
-        var word = CrawlStatusService.Describe(job, null, CrawlStatusService.SeedingOf(job)).Word;
+        var word = CrawlStatusService.Describe(job, null).Word;
         return AcceptedAtAction(nameof(CrawlStatusController.Get), StatusController, route, new CrawlStartedDto(job.Token, job.Id, word, statusUrl));
     }
 
