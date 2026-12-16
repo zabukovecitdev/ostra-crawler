@@ -27,7 +27,8 @@ public static class AdaptersServiceCollectionExtensions
         .AddSamoBotSearch(configuration)
         .AddCrawlPresets(configuration)
         .AddSingleton<IPageParser, HtmlAgilityPackParser>()
-        .AddSingleton<IMarkdownConverter, ReverseMarkdownConverter>();
+        .AddSingleton<IMarkdownConverter, ReverseMarkdownConverter>()
+        .AddSingleton<IContentCleaner, MarkdownContentCleaner>();
 
     private static IServiceCollection AddPostgresAdapters(this IServiceCollection services) => services
         .AddSingleton<IUrlFrontier, PostgresUrlFrontier>()

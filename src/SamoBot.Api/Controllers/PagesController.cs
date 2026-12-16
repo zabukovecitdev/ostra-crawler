@@ -12,7 +12,7 @@ namespace SamoBot.Api.Controllers;
 [ApiController]
 [Route("api/v1/pages")]
 [Authorize]
-public sealed class PagesController(IPageReader pages, IContentStore contentStore, IMarkdownConverter markdown) : ControllerBase
+public sealed class PagesController(IPageReader pages, IContentStore contentStore, IContentCleaner cleaner) : ControllerBase
 {
     public const string NoArchiveMessage = "The site asked crawlers not to show a stored copy of this page (noarchive).";
 
@@ -75,20 +75,14 @@ public sealed class PagesController(IPageReader pages, IContentStore contentStor
         }
 
         var text = Encoding.UTF8.GetString(body.Content.Bytes);
-        var result = IsHtml(body.Copy.ContentType, text) ? markdown.Convert(text, body.Copy.Url) : text;
-        SetContentHeaders($"page-{id}.md", body);
-        return File(Encoding.UTF8.GetBytes(result), "text/markdown; charset=utf-8");
-    }
-
-    private static bool IsHtml(string? contentType, string text)
-    {
-        var mediaType = StoredMediaTypes.MediaType(contentType);
-        if (StoredMediaTypes.IsMarkdown(mediaType))
+        var cleaned = await cleaner.Clean(new FetchedDocument(body.Copy.Url, body.Copy.ContentType, text), ct);
+        if (cleaned.Markdown is not { } markdown)
         {
-            return false;
+            return NotFound(new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = cleaned.SkipReason });
         }
 
-        return !StoredMediaTypes.IsPlainText(mediaType) || StoredMediaTypes.LooksLikeHtml(text);
+        SetContentHeaders($"page-{id}.md", body);
+        return File(Encoding.UTF8.GetBytes(markdown), "text/markdown; charset=utf-8");
     }
 
     private async Task<(StoredBody? Body, IActionResult? Error)> LoadStoredBody(int id, CancellationToken ct)

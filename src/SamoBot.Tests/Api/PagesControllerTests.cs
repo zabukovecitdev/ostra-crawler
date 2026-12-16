@@ -34,8 +34,8 @@ public class PagesControllerTests
     }
 
     private static PagesController Controller(
-        string? objectName, FakeContentStore store, FakePageReader? reader = null, FakeMarkdownConverter? converter = null) =>
-        new(reader ?? new FakePageReader(objectName), store, converter ?? new FakeMarkdownConverter())
+        string? objectName, FakeContentStore store, FakePageReader? reader = null, FakeContentCleaner? cleaner = null) =>
+        new(reader ?? new FakePageReader(objectName), store, cleaner ?? new FakeContentCleaner())
     {
         ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
     };
@@ -100,33 +100,33 @@ public class PagesControllerTests
     }
 
     [Fact]
-    public async Task MarkdownOfANoArchivePageIsForbiddenAndNotConverted()
+    public async Task MarkdownOfANoArchivePageIsForbiddenAndNotCleaned()
     {
-        var converter = new FakeMarkdownConverter();
+        var cleaner = new FakeContentCleaner();
         var reader = new FakePageReader("obj", policy: PagePolicy.Default with { Archive = false });
 
-        var result = await Controller("obj", new FakeContentStore(), reader, converter).GetMarkdown(7, default);
+        var result = await Controller("obj", new FakeContentStore(), reader, cleaner).GetMarkdown(7, default);
 
         var refused = result.Should().BeOfType<ObjectResult>().Subject;
         refused.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
         refused.Value.Should().BeOfType<ProblemDetails>().Which.Title.Should().Be(PagesController.NoArchiveMessage);
-        converter.Calls.Should().BeEmpty();
+        cleaner.Calls.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task MarkdownIsConvertedFromTheStoredHtmlAndServedWithSniffingAndActiveContentDisabled()
+    public async Task MarkdownIsCleanedFromTheStoredHtmlAndServedWithSniffingAndActiveContentDisabled()
     {
         var store = new FakeContentStore();
         store.Put("obj", "<h1>Hi</h1>");
-        var converter = new FakeMarkdownConverter("# Hi\n");
-        var controller = Controller("obj", store, converter: converter);
+        var cleaner = new FakeContentCleaner(CleanedContent.Of("# Hi\n"));
+        var controller = Controller("obj", store, cleaner: cleaner);
 
         var result = await controller.GetMarkdown(7, default);
 
         var file = result.Should().BeOfType<FileContentResult>().Subject;
         file.ContentType.Should().Be("text/markdown; charset=utf-8");
         System.Text.Encoding.UTF8.GetString(file.FileContents).Should().Be("# Hi\n");
-        converter.Calls.Should().Equal(("<h1>Hi</h1>", new Uri("https://example.com/page")));
+        cleaner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Url = new Uri("https://example.com/page"), Body = "<h1>Hi</h1>" });
         var headers = controller.Response.Headers;
         headers["X-Content-Type-Options"].ToString().Should().Be("nosniff");
         headers["Content-Security-Policy"].ToString().Should().Be("default-src 'none'; sandbox");
@@ -134,51 +134,31 @@ public class PagesControllerTests
         headers[StoredContent.TruncatedHeader].ToString().Should().Be("false");
     }
 
-    [Theory]
-    [InlineData("text/markdown; charset=utf-8", "# Title\n\n- one\n- two\n")]
-    [InlineData("text/x-markdown", "# Title\n")]
-    [InlineData("text/plain", "line one\nline two\n")]
-    public async Task MarkdownOfAStoredMarkdownOrTextBodyIsTheBodyUnchanged(string contentType, string body)
+    [Fact]
+    public async Task MarkdownOfAPageTheCleanerSkipsIsNotFoundWithTheReason()
     {
         var store = new FakeContentStore();
-        store.Put("obj", body);
-        var converter = new FakeMarkdownConverter();
-        var controller = Controller("obj", store, new FakePageReader("obj", contentType: contentType), converter);
+        store.Put("obj", "<h1>Hi</h1>");
+        var controller = Controller("obj", store, cleaner: new FakeContentCleaner(CleanedContent.Skip("boilerplate only")));
 
         var result = await controller.GetMarkdown(7, default);
 
-        var file = result.Should().BeOfType<FileContentResult>().Subject;
-        System.Text.Encoding.UTF8.GetString(file.FileContents).Should().Be(body);
-        converter.Calls.Should().BeEmpty();
-    }
-
-    [Theory]
-    [InlineData("text/plain", "<!doctype html><h1>Hi</h1>")]
-    [InlineData(null, "<h1>Hi</h1>")]
-    public async Task MarkdownConvertsAPlainTextBodyThatIsHtmlAndABodyWithoutAType(string? contentType, string body)
-    {
-        var store = new FakeContentStore();
-        store.Put("obj", body);
-        var converter = new FakeMarkdownConverter();
-        var controller = Controller("obj", store, new FakePageReader("obj", contentType: contentType), converter);
-
-        await controller.GetMarkdown(7, default);
-
-        converter.Calls.Should().ContainSingle().Which.Html.Should().Be(body);
+        var missing = result.Should().BeOfType<NotFoundObjectResult>().Subject;
+        missing.Value.Should().BeOfType<ProblemDetails>().Which.Title.Should().Be("boilerplate only");
     }
 
     [Fact]
-    public async Task MarkdownOfAnOversizedBodyConvertsTheCappedHtmlAndSaysSo()
+    public async Task MarkdownOfAnOversizedBodyCleansTheCappedHtmlAndSaysSo()
     {
         var store = new FakeContentStore();
         store.Put("obj", new string('a', StoredContent.MaxBytes + 10));
-        var converter = new FakeMarkdownConverter();
-        var controller = Controller("obj", store, converter: converter);
+        var cleaner = new FakeContentCleaner();
+        var controller = Controller("obj", store, cleaner: cleaner);
 
         await controller.GetMarkdown(7, default);
 
         controller.Response.Headers[StoredContent.TruncatedHeader].ToString().Should().Be("true");
-        converter.Calls.Single().Html.Length.Should().Be(StoredContent.MaxBytes);
+        cleaner.Calls.Single().Body.Length.Should().Be(StoredContent.MaxBytes);
     }
 
     [Theory]

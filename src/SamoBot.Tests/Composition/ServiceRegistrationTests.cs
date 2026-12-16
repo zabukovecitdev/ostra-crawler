@@ -77,6 +77,14 @@ public class ServiceRegistrationTests
     }
 
     [Fact]
+    public async Task ResolveBuildsTheDefaultContentCleaner()
+    {
+        await using var provider = Build();
+
+        provider.GetRequiredService<IContentCleaner>().Should().BeOfType<MarkdownContentCleaner>();
+    }
+
+    [Fact]
     public async Task ResolveReusesTheSameMeilisearchIndexForReadingAndWriting()
     {
         await using var provider = Build();
