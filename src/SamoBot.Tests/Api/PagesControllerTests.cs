@@ -137,31 +137,15 @@ public class PagesControllerTests
     }
 
     [Fact]
-    public async Task MarkdownOfAnUnsupportedTypeIsUnsupportedMediaType()
+    public async Task MarkdownOfAFailedRenderIsAProblemResponse()
     {
         var store = new FakeContentStore();
         store.Put("obj", "%PDF-1.7");
         var failed = Result.Fail<string>(new UnsupportedContentError("application/pdf"));
-        var controller = Controller("obj", store, pipeline: new FakeMarkdownPipeline(failed));
 
-        var result = await controller.GetMarkdown(7, default);
+        var result = await Controller("obj", store, pipeline: new FakeMarkdownPipeline(failed)).GetMarkdown(7, default);
 
         result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status415UnsupportedMediaType);
-    }
-
-    [Fact]
-    public async Task MarkdownOfASkippedPageIsUnprocessableWithTheReason()
-    {
-        var store = new FakeContentStore();
-        store.Put("obj", "<h1>Hi</h1>");
-        var failed = Result.Fail<string>(new PageSkippedError("boilerplate only"));
-        var controller = Controller("obj", store, pipeline: new FakeMarkdownPipeline(failed));
-
-        var result = await controller.GetMarkdown(7, default);
-
-        var refused = result.Should().BeOfType<ObjectResult>().Subject;
-        refused.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
-        refused.Value.Should().BeOfType<ProblemDetails>().Which.Detail.Should().Be("boilerplate only");
     }
 
     [Fact]

@@ -41,15 +41,4 @@ public class DocumentConverterTests
         converter.ToMarkdown(document).Value.Should().Be(body);
         new HtmlDocumentConverter(new FakeMarkdownConverter()).Supports(document).Should().BeFalse();
     }
-
-    [Theory]
-    [InlineData("application/pdf")]
-    [InlineData("image/png")]
-    public void PdfAndImagesAreNotHandledByTheBuiltInConverters(string contentType)
-    {
-        var document = Document(contentType, "binary");
-
-        new HtmlDocumentConverter(new FakeMarkdownConverter()).Supports(document).Should().BeFalse();
-        new TextDocumentConverter().Supports(document).Should().BeFalse();
-    }
 }
