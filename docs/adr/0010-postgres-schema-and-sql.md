@@ -85,9 +85,5 @@ is at most 253 ASCII characters plus a port, so the largest key of `UQ_SitemapUr
   (`ScratchDatabase`).
 
 **Read models.**
-- The analytics SQL reads `UrlFetches` in a `FetchedAt` window (`IX_UrlFetches_FetchedAt`) and joins `DiscoveredUrls` by primary
-  key. Timeseries buckets are UTC. The series runs from the first bucket of the window to the bucket of `@To`, with zero where
-  nothing was fetched. The first bucket starts at the truncated hour or day but counts only fetches from `@From`. For the "all"
-  range the series starts at the oldest fetch, cut to `@Floor` (at most `AnalyticsNames.MaxBuckets` buckets).
 - A page is a `DiscoveredUrls` row, and its latest fetch is the row at `LastFetchId` (`PageSql`).
 - The sites overview scans every URL, so `SiteOverviewCache` keeps it briefly, and one load at a time serves all callers.

@@ -23,6 +23,6 @@ this API.
 ## Consequences
 
 - Core ports and adapters that only the removed controllers read (analytics queries, host and page readers, the search query
-  port used by `SamoBot.Mcp`) stay for now. Analytics goes in the next step, and the rest when the tables are dropped.
+  port used by `SamoBot.Mcp`) stay for now. The analytics queries went in [step 5](0020-remove-analytics.md); the rest go when the tables are dropped.
 - Existing sessions and `Google:*`, `Auth:*` and `Cors:*` settings have no effect and can be deleted from deployments.
 - `RateLimiting:SignInPermitsPerMinute` is gone.
