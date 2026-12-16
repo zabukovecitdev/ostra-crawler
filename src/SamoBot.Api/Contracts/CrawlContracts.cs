@@ -5,6 +5,7 @@ namespace SamoBot.Api.Contracts;
 
 public sealed record CreateCrawlRequest
 {
+    public Guid? ConversationId { get; init; }
     public string Mode { get; init; } = string.Empty;
     public string Url { get; init; } = string.Empty;
     public bool? UseJsRendering { get; init; }

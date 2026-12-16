@@ -30,6 +30,9 @@ public class PagesControllerTests
         public Task<PagedResult<PageSummary>> ListHostPages(string host, PageQuery query, CancellationToken ct) =>
             throw new NotSupportedException();
 
+        public Task<IReadOnlyList<StoredPage>> ListStoredPages(int crawlJobId, int afterPageId, int limit, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public Task<Result<PageDetail>> FindPage(int id, CancellationToken ct) => throw new NotSupportedException();
 
         public Task<Result<StoredCopy>> FindStoredCopy(int id, CancellationToken ct) =>

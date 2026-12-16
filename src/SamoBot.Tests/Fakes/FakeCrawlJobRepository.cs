@@ -35,6 +35,21 @@ public sealed class FakeCrawlJobRepository : ICrawlJobRepository
         return Task.FromResult(id);
     }
 
+    public Dictionary<string, CrawlJob> Keyed { get; } = [];
+
+    public Task<Result<CrawlJob>> FindActiveByKey(CrawlKey key, CancellationToken ct) =>
+        Task.FromResult(Keyed.TryGetValue(key.Hash, out var job) && job.Status is not (CrawlJobStatus.Failed or CrawlJobStatus.Cancelled)
+            ? Result.Ok(job)
+            : Result.Fail<CrawlJob>(new NotFoundError("missing")));
+
+    public Task<Result<int>> InsertKeyed(CrawlJob job, CrawlKey key, CancellationToken ct)
+    {
+        var id = _nextId++;
+        _jobs[id] = job;
+        Keyed[key.Hash] = job;
+        return Task.FromResult(Result.Ok(id));
+    }
+
     public Task Save(CrawlJob job, CancellationToken ct)
     {
         Saved.Add(job);

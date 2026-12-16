@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using SamoBot.Api.Contracts;
 using SamoBot.Core.Domain;
 using SamoBot.Core.Jobs;
+using SamoBot.Core.Ports;
 
 namespace SamoBot.Api.Controllers;
 
@@ -13,6 +14,7 @@ namespace SamoBot.Api.Controllers;
 [Authorize]
 public sealed class CrawlsController(
     CrawlJobService service,
+    ICrawlJobRepository jobs,
     CrawlPresetOptions presets,
     CrawlLimits limits) : ControllerBase
 {
@@ -28,8 +30,21 @@ public sealed class CrawlsController(
             return Invalid(input.Errors);
         }
 
-        var created = await service.CreateAndStart(input.Value, ct);
+        var created = await service.CreateAndStart(input.Value, CrawlKey.For(request.ConversationId.GetValueOrDefault(), request.Url), ct);
         return created.IsFailed ? created.ToProblem() : Started(created.Value);
+    }
+
+    [HttpDelete("{token:guid}")]
+    public async Task<IActionResult> Cancel(Guid token, CancellationToken ct = default)
+    {
+        var job = await jobs.FindByToken(token, ct);
+        if (job.IsFailed)
+        {
+            return job.ToProblem();
+        }
+
+        var cancelled = await service.Cancel(job.Value.Id, ct);
+        return cancelled.IsSuccess ? NoContent() : cancelled.ToProblem();
     }
 
     private AcceptedAtActionResult Started(CrawlJob job)

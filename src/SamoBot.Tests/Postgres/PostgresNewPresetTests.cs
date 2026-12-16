@@ -53,7 +53,7 @@ public class PostgresNewPresetTests(PostgresFixture postgres) : IAsyncLifetime
 
     private async Task<CrawlJob> StartedDocsJob()
     {
-        var request = new CreateCrawlRequest { Mode = "docs", Url = $"https://{Host}/start" };
+        var request = new CreateCrawlRequest { ConversationId = Guid.NewGuid(), Mode = "docs", Url = $"https://{Host}/start" };
         var input = CrawlRequestMapper.ToNewJob(request, null, DocsPresets(), Limits).Value;
         return await Started(input.Settings, input.Mode);
     }

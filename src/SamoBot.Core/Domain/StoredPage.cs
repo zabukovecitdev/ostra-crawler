@@ -1,0 +1,3 @@
+namespace SamoBot.Core.Domain;
+
+public sealed record StoredPage(int PageId, StoredCopy Copy, DateTimeOffset FetchedAt);

@@ -12,6 +12,8 @@ namespace SamoBot.Tests.Api;
 
 public class CrawlsControllerTests
 {
+    private static readonly Guid Conversation = Guid.Parse("11111111-1111-1111-1111-111111111111");
+
     private const string StatusPath = "/CrawlStatus/Get/";
 
     private readonly FakeCrawlJobRepository _jobs = new();
@@ -22,7 +24,7 @@ public class CrawlsControllerTests
     {
         var limits = new CrawlLimits { MaxUrlsPerJob = 777 };
         var service = new CrawlJobService(_jobs, _frontier, new FakeEventPublisher(), new FakeTimeProvider(TestData.Now), limits);
-        _controller = new CrawlsController(service, TestPresets.Fresh(), limits);
+        _controller = new CrawlsController(service, _jobs, TestPresets.Fresh(), limits);
         Wire(_controller);
     }
 
@@ -33,7 +35,7 @@ public class CrawlsControllerTests
     }
 
     private static CreateCrawlRequest Request(string mode, string url = "https://a.example/", int? linkLimit = null, int? maxDepth = null) =>
-        new() { Mode = mode, Url = url, LinkLimit = linkLimit, MaxDepth = maxDepth };
+        new() { ConversationId = Conversation, Mode = mode, Url = url, LinkLimit = linkLimit, MaxDepth = maxDepth };
 
     private static ValidationProblemDetails Problem(IActionResult result) =>
         result.Should().BeOfType<BadRequestObjectResult>().Which.Value.Should().BeOfType<ValidationProblemDetails>().Subject;

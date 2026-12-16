@@ -9,6 +9,7 @@ public static class CrawlRequestMapper
     public const string FieldKey = "field";
     public const string ModeField = "mode";
     public const string UrlField = "url";
+    public const string ConversationField = "conversationId";
 
     private sealed record Override(string Field, string? Range, Func<CrawlSettings, CrawlSettings> Apply);
 
@@ -16,7 +17,8 @@ public static class CrawlRequestMapper
     {
         var preset = options.Find(request.Mode);
         var overrides = Overrides(request, limits);
-        var problems = UrlProblems(request.Url)
+        var problems = ConversationProblems(request.ConversationId)
+            .Concat(UrlProblems(request.Url))
             .Concat(preset is null ? ModeProblems(options) : OverrideProblems(request.Mode.Trim(), preset, overrides))
             .ToList();
         if (preset is null || problems.Count > 0)
@@ -41,6 +43,9 @@ public static class CrawlRequestMapper
 
     private static Override? Flag(string field, bool? value, Func<CrawlSettings, bool, CrawlSettings> apply) =>
         value is { } flag ? new Override(field, null, settings => apply(settings, flag)) : null;
+
+    private static IEnumerable<IError> ConversationProblems(Guid? conversationId) =>
+        conversationId.GetValueOrDefault() == Guid.Empty ? [Problem(ConversationField, "The conversationId is required and must be a UUID.")] : [];
 
     private static IEnumerable<IError> UrlProblems(string url) =>
         SeedUrlValidator.Validate([url]).Select(message => Problem(UrlField, message));

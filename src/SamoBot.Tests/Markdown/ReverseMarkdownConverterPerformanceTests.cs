@@ -4,6 +4,7 @@ using System.Text;
 using FluentAssertions;
 using SamoBot.Adapters.Markdown;
 using SamoBot.Api.Contracts;
+using SamoBot.Core.Domain;
 
 namespace SamoBot.Tests.Markdown;
 

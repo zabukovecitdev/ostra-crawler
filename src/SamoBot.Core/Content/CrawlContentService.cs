@@ -1,0 +1,62 @@
+using System.Text;
+using FluentResults;
+using SamoBot.Core.Domain;
+using SamoBot.Core.Ports;
+
+namespace SamoBot.Core.Content;
+
+public sealed class CrawlContentService(
+    ICrawlJobRepository jobs,
+    IPageReader pages,
+    IContentStore store,
+    IMarkdownPipeline markdown)
+{
+    public const int DefaultLimit = 10;
+
+    public const int MaxLimit = 25;
+
+    public async Task<Result<CrawlContentPage>> Read(Guid token, int afterPageId, int limit, CancellationToken ct)
+    {
+        var job = await jobs.FindByToken(token, ct);
+        if (job.IsFailed)
+        {
+            return job.ToResult<CrawlContentPage>();
+        }
+
+        var stored = await pages.ListStoredPages(job.Value.Id, afterPageId, limit + 1, ct);
+        var batch = stored.Take(limit).ToList();
+        var items = new List<CrawledMarkdown>();
+        var skipped = new List<SkippedPage>();
+        foreach (var page in batch)
+        {
+            var rendered = await Render(page, ct);
+            if (rendered.IsSuccess)
+            {
+                items.Add(rendered.Value);
+            }
+            else
+            {
+                skipped.Add(new SkippedPage(page.PageId, page.Copy.Url.AbsoluteUri, rendered.Errors[0].Message));
+            }
+        }
+
+        var next = batch.Count > 0 ? batch[^1].PageId : afterPageId;
+        return Result.Ok(new CrawlContentPage(items, skipped, next, stored.Count > limit));
+    }
+
+    private async Task<Result<CrawledMarkdown>> Render(StoredPage page, CancellationToken ct)
+    {
+        if (!page.Copy.Policy.Archive)
+        {
+            return Result.Fail<CrawledMarkdown>(new ArchiveForbiddenError());
+        }
+
+        await using var stream = await store.Load(page.Copy.ObjectName, ct);
+        var body = await StoredContent.Read(stream, StoredContent.MaxBytes, ct);
+        var document = new FetchedDocument(page.Copy.Url, page.Copy.ContentType ?? string.Empty, Encoding.UTF8.GetString(body.Bytes));
+        var rendered = await markdown.Render(document, ct);
+        return rendered.IsFailed
+            ? rendered.ToResult<CrawledMarkdown>()
+            : Result.Ok(new CrawledMarkdown(page.PageId, page.Copy.Url.AbsoluteUri, page.FetchedAt, rendered.Value, body.Truncated));
+    }
+}

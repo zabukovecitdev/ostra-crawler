@@ -28,7 +28,8 @@ public static class CoreServiceCollectionExtensions
     }
 
     private static IServiceCollection AddContent(this IServiceCollection services) => services
-        .AddScoped<IMarkdownPipeline, MarkdownPipeline>();
+        .AddScoped<IMarkdownPipeline, MarkdownPipeline>()
+        .AddScoped<CrawlContentService>();
 
     private static IServiceCollection AddCrawling(this IServiceCollection services) => services
         .AddScoped<RobotsGate>()

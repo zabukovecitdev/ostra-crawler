@@ -16,6 +16,7 @@ public class ResultExtensionsTests
         {
             (Result.Fail(new JobNotFoundError(3)).ToProblem().StatusCode, 404),
             (Result.Fail(new UnsupportedContentError("application/pdf")).ToProblem().StatusCode, 415),
+            (Result.Fail(new CrawlConflictError()).ToProblem().StatusCode, 422),
             (Result.Fail(new PageSkippedError("empty")).ToProblem().StatusCode, 422)
         }.Should().AllSatisfy(pair => pair.Item1.Should().Be(pair.Item2));
     }

@@ -10,7 +10,7 @@ public class CrawlRequestMapperTests
     private static readonly CrawlLimits Limits = new();
 
     private static CreateCrawlRequest Request(string mode, int? linkLimit = null, int? maxDepth = null, bool? followExternalLinks = null) =>
-        new() { Mode = mode, Url = "https://a.example/", LinkLimit = linkLimit, MaxDepth = maxDepth, FollowExternalLinks = followExternalLinks };
+        new() { ConversationId = Guid.NewGuid(), Mode = mode, Url = "https://a.example/", LinkLimit = linkLimit, MaxDepth = maxDepth, FollowExternalLinks = followExternalLinks };
 
     private static NewCrawlJob Job(CreateCrawlRequest request, CrawlPresetOptions? presets = null) =>
         CrawlRequestMapper.ToNewJob(request, "u1", presets ?? TestPresets.Fresh(), Limits).Value;
@@ -86,7 +86,7 @@ public class CrawlRequestMapperTests
     [Fact]
     public void EveryProblemOfTheRequestIsCollectedTogether()
     {
-        var request = new CreateCrawlRequest { Mode = "page", Url = "ftp://a.example/", LinkLimit = 0, MaxDepth = 99, FollowExternalLinks = true };
+        var request = new CreateCrawlRequest { ConversationId = Guid.NewGuid(), Mode = "page", Url = "ftp://a.example/", LinkLimit = 0, MaxDepth = 99, FollowExternalLinks = true };
 
         var result = Mapped(request);
 
