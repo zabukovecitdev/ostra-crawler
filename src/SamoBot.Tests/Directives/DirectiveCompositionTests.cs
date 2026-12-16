@@ -18,10 +18,8 @@ public class DirectiveCompositionTests
         var provider = new ServiceCollection().AddCrawlDirectives().BuildServiceProvider();
 
         provider.GetServices<IPagePolicyRule>().Should().Contain(rule => rule is NonCanonicalPageRule);
-        provider.GetServices<IRedirectSource>().Should().HaveCount(2);
         provider.GetServices<ICanonicalSource>().Should().HaveCount(2);
         provider.GetServices<IRobotsDirectiveSource>().Should().HaveCount(2);
-        provider.GetServices<ILinkFollowRule>().Should().ContainSingle();
     }
 
     [Fact]

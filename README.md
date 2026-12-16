@@ -22,7 +22,7 @@ rendering is a per-crawl switch (`renderJs`).
    +---------------------------+--------------------------+
    |  Worker                                              |
    |  crawl loop --> RustFS (HTML, Markdown, plain text)  |
-   |  parse loop <-- RustFS, adds links to the frontier   |
+   |  parse loop <-- RustFS, stores the parsed page       |
    |  index loop --> Meilisearch                          |
    |  completion loop (marks finished jobs)               |
    +------------------------------------------------------+
@@ -81,8 +81,8 @@ concurrent request. Completing the URL releases the hold in the same transaction
 
 ### Crawl directives
 
-robots.txt is always obeyed, and no job or setting turns it off. Meta robots tags, the X-Robots-Tag header, canonical links,
-meta refresh, `<base href>` and `rel="nofollow"`, `"sponsored"` and `"ugc"` are all decided in one place,
+robots.txt is always obeyed, and no job or setting turns it off. Meta robots tags, the X-Robots-Tag header, canonical links
+and `<base href>` are all decided in one place,
 `src/SamoBot.Core/Directives`, which produces a `PagePolicy` for each page. The strictest value wins when sources disagree.
 Support for a new directive is one class registered in `AddCrawlDirectives`. See
 [crawl directives](docs/architecture.md#crawl-directives-what-sites-allow) and [ADR 0005](docs/adr/0005-crawl-directives.md).

@@ -40,25 +40,6 @@ internal static class MarkdownPage
         return html.ToString();
     }
 
-    public static IReadOnlyList<ParsedLink> Links(string text) =>
-        Markdig.Markdown.Parse(text, Pipeline)
-            .Descendants<Inline>()
-            .Select(ToLink)
-            .OfType<ParsedLink>()
-            .ToList();
-
-    private static ParsedLink? ToLink(Inline inline) => inline switch
-    {
-        LinkInline { IsImage: false, Url: { Length: > 0 } url } link => new ParsedLink
-        {
-            Url = url,
-            LinkText = string.Concat(link.Descendants<LiteralInline>().Select(l => l.Content.ToString())).Trim(),
-            Title = link.Title ?? string.Empty
-        },
-        AutolinkInline { IsEmail: false, Url: { Length: > 0 } url } => new ParsedLink { Url = url, LinkText = url },
-        _ => null
-    };
-
     private static Dictionary<string, string> FrontMatter(MarkdownDocument document)
     {
         var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

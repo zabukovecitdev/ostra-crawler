@@ -9,5 +9,4 @@ internal static class TableNames
     public const string CrawlJobs = "CrawlJobs";
     public const string CrawlJobEvents = "CrawlJobEvents";
     public const string Hosts = "Hosts";
-    public const string Links = "Links";
 }

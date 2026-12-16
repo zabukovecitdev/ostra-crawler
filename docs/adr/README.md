@@ -27,5 +27,6 @@ Each record names the code it is about, so `grep` for a symbol finds its reasons
 | [0020](0020-remove-analytics.md) | Remove analytics |
 | [0021](0021-one-url-per-crawl.md) | One URL per crawl |
 | [0022](0022-remove-sitemaps.md) | Remove the sitemap subsystem |
+| [0023](0023-remove-link-following.md) | Remove link following |
 
 New record: copy the shape of an existing one (Status, Context, Decision, Consequences) and add a row above.

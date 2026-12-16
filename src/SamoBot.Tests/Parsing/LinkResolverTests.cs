@@ -8,8 +8,8 @@ public class LinkResolverTests
 {
     private static readonly Uri Page = new("https://a.example/x");
 
-    private static IReadOnlyList<string> Resolve(params string[] hrefs) =>
-        LinkResolver.Resolve(Page, hrefs.Select(href => new ParsedLink { Url = href }));
+    private static List<string> Resolve(params string[] hrefs) =>
+        hrefs.Select(href => LinkResolver.ResolveOne(Page, href)).OfType<string>().Distinct().ToList();
 
     [Fact]
     public void ResolveRootRelativeLinkUsesPageHost()

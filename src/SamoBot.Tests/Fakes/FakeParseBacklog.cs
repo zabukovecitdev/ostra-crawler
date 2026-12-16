@@ -4,7 +4,7 @@ using SamoBot.Core.Ports;
 
 namespace SamoBot.Tests.Fakes;
 
-public sealed record CompletedParse(FetchToParse Fetch, ParsedPage Page, PagePolicy Policy, IReadOnlyList<NewUrl> Links, IReadOnlyList<PageLink> PageLinks);
+public sealed record CompletedParse(FetchToParse Fetch, ParsedPage Page, PagePolicy Policy);
 
 public sealed class FakeParseBacklog(params FetchToParse[] due) : IParseBacklog
 {
@@ -19,7 +19,7 @@ public sealed class FakeParseBacklog(params FetchToParse[] due) : IParseBacklog
 
     public Task Complete(FetchToParse fetch, ParseResult result, CancellationToken ct)
     {
-        Completed.Add(new CompletedParse(fetch, result.Page, result.Policy, result.NewUrls, result.PageLinks));
+        Completed.Add(new CompletedParse(fetch, result.Page, result.Policy));
         return Task.CompletedTask;
     }
 }

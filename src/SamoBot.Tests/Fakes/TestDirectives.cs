@@ -10,7 +10,6 @@ public static class TestDirectives
 
     public static PageContextFactory Contexts => Provider.GetRequiredService<PageContextFactory>();
     public static PagePolicyEvaluator Policies => Provider.GetRequiredService<PagePolicyEvaluator>();
-    public static LinkSelector Links => Provider.GetRequiredService<LinkSelector>();
     public static ResponseHeaderSelection Headers => Provider.GetRequiredService<ResponseHeaderSelection>();
 
     public static PageContext Context(ParsedPage page, string url = "https://a.example/x", ResponseHeaders? headers = null) =>
@@ -34,6 +33,6 @@ public static class TestDirectives
     public static ResponseHeaders Header(string name, params string[] values) =>
         new([new KeyValuePair<string, IReadOnlyList<string>>(name, values)]);
 
-    public static ParsedPage Meta(string name, string content, params ParsedLink[] links) =>
-        new() { MetaTags = [new MetaTag(name, content)], Links = links };
+    public static ParsedPage Meta(string name, string content, params object[] unused) =>
+        new() { MetaTags = [new MetaTag(name, content)] };
 }

@@ -73,8 +73,6 @@ public sealed class PostgresParseBacklog(NpgsqlDataSource dataSource, TimeProvid
         var now = timeProvider.GetUtcNow();
 
         await connection.ExecuteAsync(new CommandDefinition(UpsertPageSql, PageParameters(fetch, result, now), transaction, cancellationToken: ct));
-        await NewUrlInserter.Insert(connection, transaction, fetch.CrawlJobId, result.NewUrls, now, ct);
-        await PageLinkWriter.Replace(connection, transaction, fetch.UrlId, result.PageLinks, now, ct);
         await connection.ExecuteAsync(new CommandDefinition(MarkParsedSql, new { fetch.FetchId, Now = now }, transaction, cancellationToken: ct));
         await transaction.CommitAsync(ct);
     }

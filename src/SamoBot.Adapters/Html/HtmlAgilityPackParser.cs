@@ -11,7 +11,7 @@ public sealed class HtmlAgilityPackParser : IPageParser
     public ParsedPage Parse(Stream content, string? contentType)
     {
         var mediaType = StoredMediaTypes.MediaType(contentType);
-        var (document, textLinks) = StoredMediaTypes.IsPlainText(mediaType) ? LoadPlainText(content) : (Load(content, mediaType), null);
+        var document = StoredMediaTypes.IsPlainText(mediaType) ? LoadPlainText(content) : Load(content, mediaType);
 
         return new ParsedPage
         {
@@ -23,7 +23,6 @@ public sealed class HtmlAgilityPackParser : IPageParser
             Canonical = PageMetadata.Canonical(document),
             Headings = PageText.Headings(document),
             BodyText = PageText.BodyText(document),
-            Links = textLinks ?? PageReferences.Links(document),
             Images = PageReferences.Images(document),
             BaseHref = PageMetadata.BaseHref(document),
             MetaTags = PageMetadata.MetaTags(document),
@@ -48,7 +47,7 @@ public sealed class HtmlAgilityPackParser : IPageParser
         return document;
     }
 
-    private static (HtmlDocument Document, IReadOnlyList<ParsedLink>? Links) LoadPlainText(Stream content)
+    private static HtmlDocument LoadPlainText(Stream content)
     {
         using var reader = new StreamReader(content, Encoding.UTF8);
         var text = reader.ReadToEnd();
@@ -56,10 +55,10 @@ public sealed class HtmlAgilityPackParser : IPageParser
         if (StoredMediaTypes.LooksLikeHtml(text))
         {
             document.LoadHtml(text);
-            return (document, null);
+            return document;
         }
 
         document.LoadHtml($"<!doctype html><html><head></head><body><pre>{WebUtility.HtmlEncode(text)}</pre></body></html>");
-        return (document, MarkdownPage.Links(text));
+        return document;
     }
 }

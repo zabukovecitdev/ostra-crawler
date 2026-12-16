@@ -33,9 +33,6 @@ public sealed class StubSite : IAsyncDisposable
         }
     }
 
-    public static IReadOnlyList<string> SuccessfulPaths { get; } =
-        ["/", .. Enumerable.Range(1, NormalPageCount).Select(i => $"/page/{i}"), "/a", "/b", "/new", "/about"];
-
     public static async Task<StubSite> Start()
     {
         var baseUrl = $"http://127.0.0.1:{FreePort()}";

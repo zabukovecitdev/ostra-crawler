@@ -10,7 +10,6 @@ public sealed record ParsedPage
     public string Canonical { get; init; } = string.Empty;
     public string BodyText { get; init; } = string.Empty;
     public IReadOnlyList<ParsedHeading> Headings { get; init; } = [];
-    public IReadOnlyList<ParsedLink> Links { get; init; } = [];
     public IReadOnlyList<ParsedImage> Images { get; init; } = [];
     public string BaseHref { get; init; } = string.Empty;
     public IReadOnlyList<MetaTag> MetaTags { get; init; } = [];
