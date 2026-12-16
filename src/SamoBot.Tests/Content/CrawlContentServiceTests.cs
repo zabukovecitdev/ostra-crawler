@@ -2,7 +2,6 @@ using FluentAssertions;
 using SamoBot.Core.Content;
 using SamoBot.Core.Directives;
 using SamoBot.Core.Domain;
-using SamoBot.Core.Ports;
 using SamoBot.Tests.Fakes;
 
 namespace SamoBot.Tests.Content;
@@ -12,7 +11,7 @@ public class CrawlContentServiceTests
     private readonly FakeCrawlJobRepository _jobs = new();
     private readonly FakeContentStore _store = new();
     private readonly FakeMarkdownPipeline _pipeline = new();
-    private readonly List<StoredPage> _pages = [];
+    private readonly FakePageReader _reader = new();
     private readonly Guid _token;
 
     public CrawlContentServiceTests()
@@ -22,12 +21,12 @@ public class CrawlContentServiceTests
         _token = job.Token;
     }
 
-    private CrawlContentService Service() => new(_jobs, new StubPages(_pages), _store, _pipeline);
+    private CrawlContentService Service() => new(_jobs, _reader, _store, _pipeline);
 
     private void AddPage(int id, string html, PagePolicy? policy = null, string contentType = "text/html")
     {
         _store.Put($"obj-{id}", html);
-        _pages.Add(new StoredPage(id, new StoredCopy($"obj-{id}", new Uri($"https://a.example/{id}"), policy ?? PagePolicy.Default, contentType, false), TestData.Now));
+        _reader.Stored.Add(new StoredPage(id, new StoredCopy($"obj-{id}", new Uri($"https://a.example/{id}"), policy ?? PagePolicy.Default, contentType, false), TestData.Now));
     }
 
     [Fact]
@@ -74,19 +73,5 @@ public class CrawlContentServiceTests
         var result = await Service().Read(Guid.NewGuid(), 0, 10, default);
 
         result.IsFailed.Should().BeTrue();
-    }
-
-    private sealed class StubPages(List<StoredPage> pages) : IPageReader
-    {
-        public Task<IReadOnlyList<StoredPage>> ListStoredPages(int crawlJobId, int afterPageId, int limit, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<StoredPage>>(pages.Where(page => page.PageId > afterPageId).Take(limit).ToList());
-
-        public Task<PagedResult<PageSummary>> ListHostPages(string host, PageQuery query, CancellationToken ct) => throw new NotSupportedException();
-
-        public Task<FluentResults.Result<PageDetail>> FindPage(int id, CancellationToken ct) => throw new NotSupportedException();
-
-        public Task<FluentResults.Result<PagedResult<PageLinkItem>>> ListLinks(int id, LinkQuery query, CancellationToken ct) => throw new NotSupportedException();
-
-        public Task<FluentResults.Result<StoredCopy>> FindStoredCopy(int id, CancellationToken ct) => throw new NotSupportedException();
     }
 }

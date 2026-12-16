@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SamoBot.Api.Contracts;
 using SamoBot.Api.Controllers;
+using SamoBot.Api.Crawls;
 using SamoBot.Core.Domain;
 using SamoBot.Core.Jobs;
 using SamoBot.Tests.Fakes;
@@ -19,7 +20,7 @@ public class CrawlStatusControllerTests
 
     public CrawlStatusControllerTests()
     {
-        _status = new CrawlStatusController(_jobs, _links)
+        _status = new CrawlStatusController(new CrawlProgressReader(_jobs, _links))
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };

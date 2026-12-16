@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using SamoBot.Api.Hosting;
 using SamoBot.Api.Contracts;
+using SamoBot.Api.Crawls;
 using SamoBot.Core.Domain;
 using SamoBot.Core.Jobs;
 using SamoBot.Core.Ports;
@@ -14,11 +15,7 @@ namespace SamoBot.Api.Controllers;
 [ApiController]
 [Route("api/v1/crawls")]
 [Authorize]
-public sealed class CrawlsController(
-    CrawlJobService service,
-    ICrawlJobRepository jobs,
-    CrawlPresetOptions presets,
-    CrawlLimits limits) : ControllerBase
+public sealed class CrawlsController(CrawlStarter starter) : ControllerBase
 {
     private const string StatusController = "CrawlStatus";
 
@@ -27,27 +24,13 @@ public sealed class CrawlsController(
     public async Task<IActionResult> Create([FromBody] CreateCrawlRequest request, CancellationToken ct = default)
     {
         var owner = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        var input = CrawlRequestMapper.ToNewJob(request, owner, presets, limits);
-        if (input.IsFailed)
+        var created = await starter.Start(request, owner, ct);
+        if (created.IsSuccess)
         {
-            return Invalid(input.Errors);
+            return Started(created.Value);
         }
 
-        var created = await service.CreateAndStart(input.Value, CrawlKey.For(request.ConversationId.GetValueOrDefault(), request.Url), ct);
-        return created.IsFailed ? created.ToProblem() : Started(created.Value);
-    }
-
-    [HttpDelete("{token:guid}")]
-    public async Task<IActionResult> Cancel(Guid token, CancellationToken ct = default)
-    {
-        var job = await jobs.FindByToken(token, ct);
-        if (job.IsFailed)
-        {
-            return job.ToProblem();
-        }
-
-        var cancelled = await service.Cancel(job.Value.Id, ct);
-        return cancelled.IsSuccess ? NoContent() : cancelled.ToProblem();
+        return CrawlStarter.IsInvalidRequest(created) ? Invalid(created.Errors) : created.ToProblem();
     }
 
     private AcceptedAtActionResult Started(CrawlJob job)
