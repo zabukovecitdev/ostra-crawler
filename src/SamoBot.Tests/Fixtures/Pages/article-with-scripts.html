@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Release notes - Example</title>
+  <style>
+    body { font-family: sans-serif; }
+    .banner::after { content: "STYLE-LEAK"; }
+  </style>
+  <script type="application/ld+json">{"@type":"Article","headline":"JSON-LD-LEAK"}</script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function track() { document.write("SCRIPT-LEAK"); }
+  </script>
+</head>
+<body onload="track()">
+  <!-- COMMENT-LEAK -->
+  <nav><a href="/">Home</a> <a href="/docs">Docs</a></nav>
+  <noscript><img src="https://tracker.example/pixel.gif" alt="NOSCRIPT-LEAK"></noscript>
+  <main>
+    <h1>Release notes</h1>
+    <p>Version <strong>2.0</strong> ships a faster crawler &amp; better <em>pacing</em>.</p>
+    <p><a href="javascript:alert('JS-LINK-LEAK')">Click here</a> or read <a href="/changelog" onclick="track()">the changelog</a>.</p>
+    <ul><li>Honours robots.txt</li><li>Respects <code>Retry-After</code></li></ul>
+    <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" alt="BASE64-LEAK">
+    <iframe src="https://ads.example/frame" title="IFRAME-LEAK"></iframe>
+    <button onclick="track()">BUTTON-TEXT</button>
+  </main>
+  <footer><p>&copy; Example</p></footer>
+  <script src="https://cdn.example/analytics.js"></script>
+</body>
+</html>
