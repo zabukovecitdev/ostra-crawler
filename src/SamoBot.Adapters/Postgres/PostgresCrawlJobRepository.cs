@@ -36,6 +36,14 @@ public sealed class PostgresCrawlJobRepository(NpgsqlDataSource dataSource) : IC
         WHERE j."IdempotencyKey" = @Key AND j."Status" NOT IN ('Failed', 'Cancelled')
         """;
 
+    private const int ActiveCapRetryAfterSeconds = 60;
+
+    private const string LockOwnerSql = "SELECT pg_advisory_xact_lock(hashtextextended(@Owner, 0))";
+
+    private const string CountActiveSql = $"""
+        SELECT count(*) FROM "{TableNames.CrawlJobs}" WHERE "OwnerUserId" = @Owner AND "Status" IN ('Pending', 'Running')
+        """;
+
     private const string InsertKeyedSql = $"""
         INSERT INTO "{TableNames.CrawlJobs}"
             ("OwnerUserId", "Status", "SeedUrls", "AllowedHosts", "UseJsRendering", "Mode", "Settings", "Token", "CreatedAt", "UpdatedAt",
@@ -106,13 +114,25 @@ public sealed class PostgresCrawlJobRepository(NpgsqlDataSource dataSource) : IC
         return job is null ? Result.Fail<CrawlJob>(new NotFoundError("No active crawl has this key.")) : Result.Ok(job);
     }
 
-    public async Task<Result<int>> InsertKeyed(CrawlJob job, CrawlKey key, CancellationToken ct)
+    public async Task<Result<int>> InsertKeyed(CrawlJob job, CrawlKey key, int maxActivePerOwner, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        if (job.OwnerUserId is { } owner)
+        {
+            await connection.ExecuteAsync(new CommandDefinition(LockOwnerSql, new { Owner = owner }, transaction, cancellationToken: ct));
+            var active = await connection.ExecuteScalarAsync<int>(new CommandDefinition(CountActiveSql, new { Owner = owner }, transaction, cancellationToken: ct));
+            if (active >= maxActivePerOwner)
+            {
+                return Result.Fail<int>(new TooManyRequestsError($"This client already has {active} crawls queued or running.", ActiveCapRetryAfterSeconds));
+            }
+        }
+
         var parameters = new DynamicParameters(Parameters(job));
         parameters.Add("ConversationId", key.ConversationId);
         parameters.Add("Key", key.Hash);
-        var id = await connection.ExecuteScalarAsync<int?>(new CommandDefinition(InsertKeyedSql, parameters, cancellationToken: ct));
+        var id = await connection.ExecuteScalarAsync<int?>(new CommandDefinition(InsertKeyedSql, parameters, transaction, cancellationToken: ct));
+        await transaction.CommitAsync(ct);
         return id is { } inserted ? Result.Ok(inserted) : Result.Fail<int>(new DuplicateCrawlKeyError());
     }
 

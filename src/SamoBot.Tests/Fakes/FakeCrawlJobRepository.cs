@@ -42,8 +42,14 @@ public sealed class FakeCrawlJobRepository : ICrawlJobRepository
             ? Result.Ok(job)
             : Result.Fail<CrawlJob>(new NotFoundError("missing")));
 
-    public Task<Result<int>> InsertKeyed(CrawlJob job, CrawlKey key, CancellationToken ct)
+    public Task<Result<int>> InsertKeyed(CrawlJob job, CrawlKey key, int maxActivePerOwner, CancellationToken ct)
     {
+        var active = Keyed.Values.Count(other => other.OwnerUserId == job.OwnerUserId && other.Status is CrawlJobStatus.Pending or CrawlJobStatus.Running);
+        if (job.OwnerUserId is not null && active >= maxActivePerOwner)
+        {
+            return Task.FromResult(Result.Fail<int>(new TooManyRequestsError("Cap reached.", 60)));
+        }
+
         var id = _nextId++;
         _jobs[id] = job;
         Keyed[key.Hash] = job;

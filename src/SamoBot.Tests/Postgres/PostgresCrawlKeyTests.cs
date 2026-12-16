@@ -1,5 +1,6 @@
 using FluentAssertions;
 using SamoBot.Adapters.Postgres;
+using SamoBot.Core.Common;
 using SamoBot.Core.Domain;
 using SamoBot.Core.Jobs;
 using SamoBot.Tests.Fakes;
@@ -23,22 +24,50 @@ public class PostgresCrawlKeyTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var key = CrawlKey.For(Guid.NewGuid(), "https://a.example/");
 
-        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Repository().InsertKeyed(NewJob(), key, default)));
+        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Repository().InsertKeyed(NewJob(), key, 5, default)));
 
         results.Count(result => result.IsSuccess).Should().Be(1);
         results.Where(result => result.IsFailed).Should().AllSatisfy(result => result.Errors.Should().ContainSingle(error => error is DuplicateCrawlKeyError));
         (await Repository().FindActiveByKey(key, default)).IsSuccess.Should().BeTrue();
     }
 
+    private static CrawlJob JobOf(string owner, string url) =>
+        CrawlJob.Create(NewCrawlJob.Custom(owner, [url], 2, 100, false), TestData.Now).Value;
+
+    [Fact]
+    public async Task ParallelStartsNeverExceedTheOwnersActiveCap()
+    {
+        var conversation = Guid.NewGuid();
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 12).Select(i =>
+            Repository().InsertKeyed(JobOf("agent-a", $"https://a.example/{i}"), CrawlKey.For(conversation, $"https://a.example/{i}"), 3, default)));
+
+        results.Count(result => result.IsSuccess).Should().Be(3);
+        results.Where(result => result.IsFailed).Should().AllSatisfy(result => result.Errors.Should().ContainSingle(error => error is TooManyRequestsError));
+    }
+
+    [Fact]
+    public async Task AFinishedCrawlFreesItsSlotAndAnotherOwnerHasItsOwn()
+    {
+        var conversation = Guid.NewGuid();
+        var first = (await Repository().InsertKeyed(JobOf("agent-a", "https://a.example/1"), CrawlKey.For(conversation, "https://a.example/1"), 1, default)).Value;
+        var refused = await Repository().InsertKeyed(JobOf("agent-a", "https://a.example/2"), CrawlKey.For(conversation, "https://a.example/2"), 1, default);
+        var other = await Repository().InsertKeyed(JobOf("agent-b", "https://a.example/2"), CrawlKey.For(conversation, "https://a.example/2b"), 1, default);
+        await postgres.DataSource.CreateCommand($"""UPDATE "CrawlJobs" SET "Status" = 'Completed' WHERE "Id" = {first}""").ExecuteNonQueryAsync();
+        var afterFinish = await Repository().InsertKeyed(JobOf("agent-a", "https://a.example/3"), CrawlKey.For(conversation, "https://a.example/3"), 1, default);
+
+        (refused.IsFailed, other.IsSuccess, afterFinish.IsSuccess).Should().Be((true, true, true));
+    }
+
     [Fact]
     public async Task ACancelledJobFreesTheKey()
     {
         var key = CrawlKey.For(Guid.NewGuid(), "https://a.example/");
-        var id = (await Repository().InsertKeyed(NewJob(), key, default)).Value;
+        var id = (await Repository().InsertKeyed(NewJob(), key, 5, default)).Value;
         await postgres.DataSource.CreateCommand($"""UPDATE "CrawlJobs" SET "Status" = 'Cancelled' WHERE "Id" = {id}""").ExecuteNonQueryAsync();
 
         (await Repository().FindActiveByKey(key, default)).IsFailed.Should().BeTrue();
-        (await Repository().InsertKeyed(NewJob(), key, default)).IsSuccess.Should().BeTrue();
+        (await Repository().InsertKeyed(NewJob(), key, 5, default)).IsSuccess.Should().BeTrue();
     }
 
     [Fact]

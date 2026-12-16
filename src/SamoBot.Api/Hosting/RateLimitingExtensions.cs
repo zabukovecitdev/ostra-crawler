@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using SamoBot.Api.Authentication;
 
@@ -11,6 +12,8 @@ namespace SamoBot.Api.Hosting;
 public static partial class RateLimitingExtensions
 {
     public const string SignInPolicy = "auth-signin";
+
+    public const string CrawlStartPolicy = "crawl-start";
 
     private const int MinimumBurst = 3;
 
@@ -30,6 +33,10 @@ public static partial class RateLimitingExtensions
             options.AddPolicy<string>(SignInPolicy, context =>
                 RateLimitPartition.GetTokenBucketLimiter(
                     $"signin:{ClientKey(context)}", _ => Bucket(limits.SignInPermitsPerMinute)));
+            options.AddPolicy<string>(CrawlStartPolicy, context =>
+                RateLimitPartition.GetTokenBucketLimiter(
+                    $"crawl-start:{context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? ClientKey(context)}",
+                    _ => Bucket(limits.CrawlStartPermitsPerMinute)));
         });
         return services;
     }
@@ -107,12 +114,13 @@ public static partial class RateLimitingExtensions
         var http = context.HttpContext;
         http.Response.Headers.RetryAfter = retryAfter.ToString(CultureInfo.InvariantCulture);
         LogRejected(http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("SamoBot.Api.RateLimiting"), http.Request.Path.Value ?? string.Empty);
-        await http.Response.WriteAsJsonAsync(new
+        var problem = new ProblemDetails
         {
-            title = "Too many requests",
-            status = StatusCodes.Status429TooManyRequests,
-            detail = $"Slow down and retry in {retryAfter} seconds."
-        }, cancellationToken);
+            Title = "Too many requests.",
+            Status = StatusCodes.Status429TooManyRequests,
+            Detail = $"Slow down and retry in {retryAfter} seconds."
+        };
+        await http.Response.WriteAsJsonAsync(problem, options: null, contentType: "application/problem+json", cancellationToken);
     }
 
     [LoggerMessage(EventId = 1, Level = LogLevel.Warning, Message = "Rate limit exceeded for {Path}.")]

@@ -45,7 +45,7 @@ public class CrawlStatusControllerTests
 
     [Fact]
     public async Task GetOfAnUnknownTokenReturns404() =>
-        (await _status.Get(Guid.NewGuid())).Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status404NotFound);
+        (await _status.Get(Guid.NewGuid())).Should().BeAssignableTo<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status404NotFound);
 
     [Fact]
     public async Task GetOfARunningJobReturns200WithRetryAfter()

@@ -69,7 +69,7 @@ public class CrawlJobTelemetryControllerTests
 
     [Fact]
     public async Task EventsOfAnUnknownJobAreNotFound() =>
-        (await _controller.Events(6, null, 100, default)).Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status404NotFound);
+        (await _controller.Events(6, null, 100, default)).Should().BeAssignableTo<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status404NotFound);
 
     [Fact]
     public async Task PagesRejectAnOffsetAboveTheCap() =>

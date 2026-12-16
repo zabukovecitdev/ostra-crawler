@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -88,6 +89,7 @@ public sealed class AuthTestHost : IAsyncDisposable
         app.UseSamoBotAuthorization();
         app.MapControllers();
         app.MapPost("/api/v1/test/echo", () => Results.NoContent()).RequireAuthorization();
+        app.MapPost("/api/v1/test/crawl-start", () => Results.NoContent()).RequireAuthorization().RequireRateLimiting(RateLimitingExtensions.CrawlStartPolicy);
         app.MapGet("/hubs/test", () => Results.NoContent());
         await app.StartAsync();
         return new AuthTestHost(app, validator, builder.Configuration);
