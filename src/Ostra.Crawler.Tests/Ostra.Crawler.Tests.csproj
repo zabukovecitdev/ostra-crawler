@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ostra.Crawler.Api\Ostra.Crawler.Api.csproj" />
+    <ProjectReference Include="..\Ostra.Crawler.Adapters\Ostra.Crawler.Adapters.csproj" />
+    <ProjectReference Include="..\Ostra.Crawler.Core\Ostra.Crawler.Core.csproj" />
+    <ProjectReference Include="..\Ostra.Crawler.Hosting\Ostra.Crawler.Hosting.csproj" />
+    <ProjectReference Include="..\Ostra.Crawler.Migrations\Ostra.Crawler.Migrations.csproj" />
+    <ProjectReference Include="..\Ostra.Crawler.Worker\Ostra.Crawler.Worker.csproj" />
+  </ItemGroup>
+
+</Project>

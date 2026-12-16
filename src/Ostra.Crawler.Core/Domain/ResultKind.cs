@@ -1,0 +1,10 @@
+using System.Text.Json.Serialization;
+
+namespace Ostra.Crawler.Core.Domain;
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum ResultKind
+{
+    Page,
+    Progress
+}

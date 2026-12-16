@@ -1,6 +1,6 @@
 # Architecture
 
-How SamoBot works and which rules the build enforces. How to run and configure it is in [operations.md](operations.md). The
+How ostra-crawler works and which rules the build enforces. How to run and configure it is in [operations.md](operations.md). The
 reasons behind each part are in the [ADRs](adr/README.md).
 
 ## The claim pattern
@@ -110,14 +110,14 @@ Decisions: [ADR 0004](adr/0004-frontier-pacing-and-politeness.md).
 
 ## Crawl directives (what sites allow)
 
-Everything a site says about how it may be crawled is decided in `src/SamoBot.Core/Directives`. The parser and the fetchers
+Everything a site says about how it may be crawled is decided in `src/Ostra.Crawler.Core/Directives`. The parser and the fetchers
 only extract raw data (meta tags, `<base href>`, canonical, `rel` values, and the response headers the directives ask for);
 the directives interpret it and produce a `PagePolicy` per page, which is stored with the parsed page and enforced downstream.
 
 | Signal | Where it is handled | Effect |
 |---|---|---|
-| `<meta name="robots">`, `<meta name="samobot">` (any case) | `Sources/MetaRobotsTagSource` | directives for the rules |
-| `X-Robots-Tag` header, with `samobot:` / other-crawler scoping | `Sources/XRobotsTagSource` | directives for the rules |
+| `<meta name="robots">`, `<meta name="ostracrawler">` (any case) | `Sources/MetaRobotsTagSource` | directives for the rules |
+| `X-Robots-Tag` header, with `ostracrawler:` / other-crawler scoping | `Sources/XRobotsTagSource` | directives for the rules |
 | `nofollow`, `none` | `Rules/NoFollowRule` | kept in the stored policy; nothing follows links any more |
 | `noindex`, `none` | `Rules/NoIndexRule` | kept out of search, removed if indexed before |
 | `nosnippet`, `max-snippet: N` | `Rules/NoSnippetRule`, `Rules/MaxSnippetRule` | search snippet hidden or cut to N characters |
@@ -159,7 +159,7 @@ The reasons behind the code are in [the ADRs](adr/README.md). The code has no co
 | Nesting depth of control blocks | 2 | S134 |
 | Lines in a file | 300 | S104 |
 | Braces on `if`, `for`, `foreach`, `while` | always | IDE0011 |
-| Comments | none; `comments-baseline.txt` may only shrink | SB0001, SB0002 (`src/SamoBot.Analyzers`) |
+| Comments | none; `comments-baseline.txt` may only shrink | SB0001, SB0002 (`src/Ostra.Crawler.Analyzers`) |
 
 `#pragma warning disable` and `[SuppressMessage]` are not permitted.
 

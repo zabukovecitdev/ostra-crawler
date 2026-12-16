@@ -26,7 +26,7 @@ its own HttpOnly cookie, which works for REST and for SignalR without a token in
 **Cookie (`AuthOptions.AllowInsecureCookie`).** The cookie is `Secure` unless the environment is Development or
 `Auth:AllowInsecureCookie` is set (compose on localhost). Behind HTTPS, leave the setting false.
 
-**Pipeline order (`UseSamoBotAuthentication`, `UseSamoBotAuthorization`).** Authentication runs, then rate limiting, then the
+**Pipeline order (`UseOstraCrawlerAuthentication`, `UseOstraCrawlerAuthorization`).** Authentication runs, then rate limiting, then the
 origin and CSRF checks, then the `[Authorize]` decision. Rate limiting then knows the caller and still counts the 401s.
 
 **CSRF (`CsrfHeaderMiddleware`).** Cookie sessions need CSRF protection on state-changing calls. A cross-site form cannot set a

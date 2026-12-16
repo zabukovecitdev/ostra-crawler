@@ -111,16 +111,16 @@ The dashboard keeps its numeric routes, and the status response carries both.
 
 ## How to add a setting
 
-1. `src/SamoBot.Core/Domain/CrawlSettings.cs`: one property with its default.
-2. `src/SamoBot.Core/Domain/CrawlPresetOptions.cs`: one line in each built-in preset whose value differs from the default.
+1. `src/Ostra.Crawler.Core/Domain/CrawlSettings.cs`: one property with its default.
+2. `src/Ostra.Crawler.Core/Domain/CrawlPresetOptions.cs`: one line in each built-in preset whose value differs from the default.
 3. The code that enforces it: `JobScope` or `CrawlOutcome` for a rule per link, `CrawlStatusService` for the status, a constant in
-   `src/SamoBot.Adapters/Postgres/JobSettingsSql.cs` when a query needs the value. The `COALESCE` default in that constant must
+   `src/Ostra.Crawler.Adapters/Postgres/JobSettingsSql.cs` when a query needs the value. The `COALESCE` default in that constant must
    equal the C# default, because an older row has no key for the setting and SQL reads it as that `COALESCE` value.
 4. If a request may replace it: its name in `OverridableSettings`, its field in `CreateCrawlRequest`, one line in
    `CrawlRequestMapper.Overrides`, and its range in `CrawlPresetValidator`. In the dashboard: its name in `CrawlOverridable` and
    its field in `CreateCrawlRequest` (`src/frontend/src/types/api.ts`), the form in `src/frontend/src/features/crawl/crawl-modes.ts`
    (`CrawlForm`, `initialForm`, `validateForm`, `buildCrawlRequest`), and its input in `ModeFields.tsx` and `ModeSettingsForm.tsx`.
-5. The DTO: `CrawlSettingsDto` in `src/SamoBot.Api/Contracts/CrawlModeContracts.cs`, the type `CrawlSettings` in
+5. The DTO: `CrawlSettingsDto` in `src/Ostra.Crawler.Api/Contracts/CrawlModeContracts.cs`, the type `CrawlSettings` in
    `src/frontend/src/types/api.ts`, and the mock in `src/frontend/src/mocks/data/crawlModes.ts`.
 6. Docs: the table above, `docs/api-contract.md` and `docs/operations.md`.
 7. Tests: `CrawlPresetOptionsTests`, `CrawlPresetsConfigurationTests` (the binding pins every setting), the field list of
@@ -151,19 +151,19 @@ of the old version reads the columns that 031 drops (`docs/operations.md`).
 
 | Concern | Where |
 |---|---|
-| The settings and their defaults | `src/SamoBot.Core/Domain/CrawlSettings.cs`, `RedirectScope.cs` |
-| Presets, locks and limits | `CrawlPreset.cs`, `CrawlPresetOptions.cs`, `CrawlLimits.cs`, `OverridableSettings.cs` in `Core/Domain`; the start checks in `src/SamoBot.Adapters/Crawling/CrawlPresetValidator.cs` |
-| The request and its overrides | `src/SamoBot.Api/Contracts/CrawlRequestMapper.cs`, `CrawlsController.cs` |
+| The settings and their defaults | `src/Ostra.Crawler.Core/Domain/CrawlSettings.cs`, `RedirectScope.cs` |
+| Presets, locks and limits | `CrawlPreset.cs`, `CrawlPresetOptions.cs`, `CrawlLimits.cs`, `OverridableSettings.cs` in `Core/Domain`; the start checks in `src/Ostra.Crawler.Adapters/Crawling/CrawlPresetValidator.cs` |
+| The request and its overrides | `src/Ostra.Crawler.Api/Contracts/CrawlRequestMapper.cs`, `CrawlsController.cs` |
 | `GET /crawl-modes` and the settings DTO | `CrawlModesController.cs`, `Contracts/CrawlModeContracts.cs` |
-| The status | `src/SamoBot.Core/Jobs/CrawlStatusService.cs`, `JobLinkReaderExtensions.cs` (`FinalLink`), `LinkReasons.cs`, `Api/Controllers/CrawlStatusController.cs` |
+| The status | `src/Ostra.Crawler.Core/Jobs/CrawlStatusService.cs`, `JobLinkReaderExtensions.cs` (`FinalLink`), `LinkReasons.cs`, `Api/Controllers/CrawlStatusController.cs` |
 | What the settings do to links | `Core/Parsing/JobScope.cs`, `Core/Domain/CrawlOutcome.cs` (redirects), `Adapters/Postgres/NewUrlInserter.cs`, `JobSettingsSql.cs` |
 | Frontier, redirects and completion | `Adapters/Postgres/PostgresUrlFrontier.cs`, `PostgresCrawlJobRepository.cs` (`CompleteSql`) |
 | Sitemap seeding | `Core/Sitemaps/SiteSeeder.cs`, `SiteSeedBatchHandler.cs`; `Adapters/Postgres/PostgresSiteSeedStore.cs`, `SeedSql.cs`, `JobLock.cs`; ADR 0008 |
-| Schema | `src/SamoBot.Migrations/Migrations/031_AddCrawlModes.cs`, `032_AddSitemapUrlsHostIdIndex.cs` |
+| Schema | `src/Ostra.Crawler.Migrations/Migrations/031_AddCrawlModes.cs`, `032_AddSitemapUrlsHostIdIndex.cs` |
 | The dashboard flow | `src/frontend/src/features/crawl/`: `NewCrawlDialog.tsx`, `ModePicker.tsx`, `ModeSettingsForm.tsx`, `crawl-modes.ts` (form rules), `crawl-problems.ts` (server field errors) |
 | The status view | `CrawlModeSection.tsx`, `PageResultCard.tsx`, `crawl-status.ts`, `useCrawlStatus.ts` (polling) |
 | Mocks for the dashboard | `src/frontend/src/mocks/data/crawlModes.ts`, `crawls.ts`, `mocks/handlers/crawls.ts` |
-| Tests | `src/SamoBot.Tests`: `Api/Crawl*Tests.cs`, `Domain/CrawlPresetOptionsTests.cs`, `Composition/CrawlPreset*Tests.cs`, `Jobs/CrawlStatusServiceTests.cs`, `Postgres/PostgresSiteSeed*Tests.cs`, `PostgresNewPresetTests.cs`; the frontend `*.test.ts(x)` beside their files; `scripts/smoke-test.sh` |
+| Tests | `src/Ostra.Crawler.Tests`: `Api/Crawl*Tests.cs`, `Domain/CrawlPresetOptionsTests.cs`, `Composition/CrawlPreset*Tests.cs`, `Jobs/CrawlStatusServiceTests.cs`, `Postgres/PostgresSiteSeed*Tests.cs`, `PostgresNewPresetTests.cs`; the frontend `*.test.ts(x)` beside their files; `scripts/smoke-test.sh` |
 
 ## Alternatives considered
 

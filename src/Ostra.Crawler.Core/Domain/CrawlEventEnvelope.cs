@@ -1,0 +1,44 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Ostra.Crawler.Core.Domain;
+
+public static class CrawlEventEnvelope
+{
+    private static readonly string[] Reserved = ["id", "crawlJobId", "eventType", "at"];
+
+    public static JsonObject Build(long id, int crawlJobId, string eventType, DateTimeOffset at, string? payloadJson)
+    {
+        var envelope = new JsonObject();
+        envelope["id"] = id;
+        envelope["crawlJobId"] = crawlJobId;
+        envelope["eventType"] = eventType;
+        envelope["at"] = at.UtcDateTime.ToString("O");
+        foreach (var (name, value) in ParsePayload(payloadJson))
+        {
+            if (!Reserved.Contains(name))
+            {
+                envelope[name] = value?.DeepClone();
+            }
+        }
+
+        return envelope;
+    }
+
+    private static JsonObject ParsePayload(string? payloadJson)
+    {
+        if (string.IsNullOrWhiteSpace(payloadJson))
+        {
+            return [];
+        }
+
+        try
+        {
+            return JsonNode.Parse(payloadJson) as JsonObject ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+}

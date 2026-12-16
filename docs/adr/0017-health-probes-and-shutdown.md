@@ -9,7 +9,7 @@ cancelled its running batches, so their leased URLs waited 5 minutes before anyo
 
 ## Decision
 
-**Probes (`SamoBot.Hosting`, `HealthExtensions`).** The API and the worker serve three anonymous routes that answer only
+**Probes (`Ostra.Crawler.Hosting`, `HealthExtensions`).** The API and the worker serve three anonymous routes that answer only
 `Healthy` or `Unhealthy`:
 
 | Route | Checks | Fails when |
@@ -58,7 +58,7 @@ and no manifests. The deploy repository must set the following, because the numb
   minutes for a stalled loop. The worker's readiness probe makes a rolling update wait until the new pod reaches PostgreSQL.
 - **The worker listens on all interfaces in the pod** (port 8080 from the image). The kubelet probes the pod IP, so the Compose
   binding to `127.0.0.1` does not apply, and Chrome is not in the pod.
-- **Migrations** (`samobot-migrations`) run to completion before a rollout of the worker or the API.
+- **Migrations** (`ostra-crawler-migrations`) run to completion before a rollout of the worker or the API.
 
 The container settings to copy (the rest of the pod spec is the deploy repository's):
 
