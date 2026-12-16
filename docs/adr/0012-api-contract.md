@@ -23,5 +23,3 @@ Status: Accepted
 - A host without a stored sitemap gives an empty result, not 404.
 - The list endpoints have caps (`ListLimits`), so a request cannot make the database scan far past the useful range.
 - `X-Content-Stored-Bytes` gives the size of the whole stored body, so a reader can check that it has all of it.
-- Analytics: a missing bucket is "hour" for the 24 h range and "day" otherwise. A timeseries returns at most 1000 buckets, and an
-  older start is cut so the chart stays small.
