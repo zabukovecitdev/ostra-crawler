@@ -39,6 +39,7 @@ wait_for() {
     fail "$description (gave up after ${seconds}s)"
 }
 
+new_conversation() { cat /proc/sys/kernel/random/uuid; }
 start_crawl() { post /api/v1/crawls "$1" | jq -r .token; }
 crawl_status() { api "/api/v1/crawls/$1"; }
 crawl_done() { crawl_status "$1" | tee /dev/stderr | jq -e '.done == true' > /dev/null; }
@@ -80,9 +81,9 @@ grep -qi "$QUERY" <<< "$(api "/api/v1/pages/$page/markdown")" && pass "page $pag
 echo "Crawl modes"
 modes=$(api /api/v1/crawl-modes)
 [ "$(jq -r '[.modes[].name] | sort | join(",")' <<< "$modes")" = "page,site,spider" ] && pass "crawl modes lists page, site and spider" || fail "crawl modes list is wrong: $modes"
-expect_status 400 "a locked setting is refused" /api/v1/crawls "{\"mode\":\"page\",\"url\":\"$URL\",\"linkLimit\":5}"
+expect_status 400 "a locked setting is refused" /api/v1/crawls "{\"conversationId\":\"$(new_conversation)\",\"mode\":\"page\",\"url\":\"$URL\",\"linkLimit\":5}"
 
-token=$(start_crawl "{\"mode\":\"page\",\"url\":\"$URL\"}")
+token=$(start_crawl "{\"conversationId\":\"$(new_conversation)\",\"mode\":\"page\",\"url\":\"$URL\"}")
 [ -n "$token" ] && [ "$token" != null ] && pass "single page crawl $token started" || fail "single page crawl not started"
 wait_for "single page crawl completes" 300 crawl_done "$token"
 [ "$(crawl_status "$token" | jq -r .status)" = completed ] && pass "single page crawl completed" || fail "single page crawl did not complete: $(crawl_status "$token")"
@@ -90,13 +91,13 @@ markdown=$(crawl_status "$token" | jq -r '.result.markdownUrl // empty')
 [ -n "$markdown" ] || fail "single page crawl has no result.markdownUrl: $(crawl_status "$token")"
 grep -qi "$QUERY" <<< "$(api "$markdown")" && pass "single page result Markdown contains \"$QUERY\"" || fail "single page Markdown lacks \"$QUERY\""
 
-token=$(start_crawl "{\"mode\":\"site\",\"url\":\"$URL\"}")
+token=$(start_crawl "{\"conversationId\":\"$(new_conversation)\",\"mode\":\"site\",\"url\":\"$URL\"}")
 [ -n "$token" ] && [ "$token" != null ] && pass "whole site crawl $token started" || fail "whole site crawl not started"
 wait_for "whole site crawl completes" 300 crawl_done "$token"
 [ "$(crawl_status "$token" | jq -r .status)" = completed ] && pass "whole site crawl completed" || fail "whole site crawl did not complete: $(crawl_status "$token")"
 crawl_status "$token" | jq -e '.sitemap != null' > /dev/null && pass "whole site crawl was seeded from its sitemaps" || fail "whole site crawl has no sitemap state: $(crawl_status "$token")"
 
-token=$(start_crawl "{\"mode\":\"spider\",\"url\":\"$SPIDER_URL\",\"linkLimit\":3,\"maxDepth\":1}")
+token=$(start_crawl "{\"conversationId\":\"$(new_conversation)\",\"mode\":\"spider\",\"url\":\"$SPIDER_URL\",\"linkLimit\":3,\"maxDepth\":1}")
 [ -n "$token" ] && [ "$token" != null ] && pass "spider crawl $token started" || fail "spider crawl not started"
 wait_for "spider crawl completes" 300 crawl_done "$token"
 [ "$(crawl_status "$token" | jq -r .status)" = completed ] && pass "spider crawl completed" || fail "spider crawl did not complete: $(crawl_status "$token")"
