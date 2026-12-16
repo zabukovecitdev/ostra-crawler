@@ -145,7 +145,7 @@ public class PostgresParseBacklogTests(PostgresFixture postgres) : IAsyncLifetim
 
         await Queue().Complete(fetch, new ParseResult(new ParsedPage { Title = "T" }, policy, [], []), default);
 
-        var pending = await new PostgresIndexBacklog(postgres.DataSource, _time).Claim(10, default);
+        var pending = await new PostgresIndexBacklog(postgres.DataSource, _time).Claim(10, TimeSpan.FromMinutes(5), default);
         pending.Single().Policy.Should().BeEquivalentTo(policy);
     }
 }

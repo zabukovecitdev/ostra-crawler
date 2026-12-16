@@ -10,6 +10,8 @@ namespace SamoBot.Tests.Postgres;
 [Trait("Category", "Integration")]
 public class PostgresSmallAdapterTests(PostgresFixture postgres) : IAsyncLifetime
 {
+    private static readonly TimeSpan Lease = TimeSpan.FromMinutes(5);
+
     private readonly FakeTimeProvider _time = new(TestData.Now);
 
     public Task InitializeAsync() => postgres.Reset();
@@ -34,9 +36,11 @@ public class PostgresSmallAdapterTests(PostgresFixture postgres) : IAsyncLifetim
         var second = await ParsedDocument("two");
         var queue = new PostgresIndexBacklog(postgres.DataSource, _time);
 
-        var claimed = await queue.Claim(10, default);
+        var claimed = await queue.Claim(10, Lease, default);
         await queue.MarkIndexed([first], default);
-        var rest = await queue.Claim(10, default);
+        var whileLeased = await queue.Claim(10, Lease, default);
+        _time.Advance(Lease + TimeSpan.FromSeconds(1));
+        var afterLease = await queue.Claim(10, Lease, default);
 
         claimed.Select(p => p.PageId).Should().Equal(first, second);
         claimed[0].Title.Should().Be("one");
@@ -45,7 +49,25 @@ public class PostgresSmallAdapterTests(PostgresFixture postgres) : IAsyncLifetim
         claimed[0].Url.Should().Be("https://a.example/one");
         claimed[0].DiscoveredUrlId.Should().BePositive();
         claimed[0].FetchedAt.Should().NotBeNull();
-        rest.Select(p => p.PageId).Should().Equal(second);
+        whileLeased.Should().BeEmpty();
+        afterLease.Select(p => p.PageId).Should().Equal(second);
+    }
+
+    [Fact]
+    public async Task WorkersClaimingTheIndexBacklogAtTheSameTimeNeverGetTheSamePage()
+    {
+        var pages = new List<int>();
+        for (var i = 0; i < 12; i++)
+        {
+            pages.Add(await ParsedDocument($"page-{i}"));
+        }
+
+        var queue = new PostgresIndexBacklog(postgres.DataSource, _time);
+
+        var batches = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => queue.Claim(5, Lease, default)));
+
+        var claimed = batches.SelectMany(batch => batch.Select(p => p.PageId)).ToList();
+        claimed.Should().OnlyHaveUniqueItems().And.BeEquivalentTo(pages);
     }
 
     [Fact]
