@@ -34,7 +34,7 @@ public class CrawlToolsTests : IAsyncLifetime
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Development });
         builder.WebHost.UseTestServer();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["DashboardApi:Key"] = Key });
-        builder.Services.AddSamoBotAuth(builder.Configuration, builder.Environment);
+        builder.Services.AddSamoBotAuth(builder.Configuration);
         builder.Services.AddSamoBotCrawlTools();
         builder.Services.AddSingleton<ICrawlJobRepository>(_jobs);
         builder.Services.AddSingleton<IUrlFrontier>(new FakeUrlFrontier());

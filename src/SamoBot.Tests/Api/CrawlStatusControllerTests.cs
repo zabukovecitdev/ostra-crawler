@@ -148,9 +148,8 @@ public class CrawlStatusControllerTests
 
         var body = await Status(job);
 
-        var markdown = FakeUrlHelper.Path("Pages", "GetMarkdown", new { id = 31 });
-        var content = FakeUrlHelper.Path("Pages", "GetContent", new { id = 31 });
-        body.Result.Should().Be(new CrawlResultDto(31, "https://a.example/", "Home", 200, true, null, markdown, content));
+        var content = FakeUrlHelper.Path("CrawlContent", "Get", new { token = job.Token });
+        body.Result.Should().Be(new CrawlResultDto(31, "https://a.example/", "Home", 200, true, null, content));
         body.Error.Should().BeNull();
     }
 

@@ -14,6 +14,25 @@ public sealed record CreateCrawlRequest
     public bool? FollowExternalLinks { get; init; }
 }
 
+public sealed record CrawlSettingsDto(
+    int? MaxDepth,
+    int? MaxUrls,
+    int MaxRedirects,
+    bool FollowExternalLinks,
+    bool SeedFromSitemap,
+    string RedirectScope,
+    string Result)
+{
+    public static CrawlSettingsDto From(CrawlSettings settings) => new(
+        settings.MaxDepth,
+        settings.MaxUrls,
+        settings.MaxRedirects,
+        settings.FollowExternalLinks,
+        settings.SeedFromSitemap,
+        settings.RedirectScope.ToString().ToLowerInvariant(),
+        settings.Result.ToString().ToLowerInvariant());
+}
+
 public sealed record CrawlStartedDto(Guid Token, int JobId, string Mode, string Status, string StatusUrl);
 
 public sealed record CrawlCountsDto(int Discovered, int Fetched, int Stored, int Indexed, int Failed, int Skipped)
@@ -36,17 +55,15 @@ public sealed record CrawlResultDto(
     int? StatusCode,
     bool Indexed,
     string? NotIndexedReason,
-    string MarkdownUrl,
     string ContentUrl)
 {
-    public static CrawlResultDto From(JobLinkFacts link, string markdownUrl, string contentUrl) => new(
+    public static CrawlResultDto From(JobLinkFacts link, string contentUrl) => new(
         link.Id,
         link.Url,
         link.Title,
         link.StatusCode,
         link.State == LinkState.Indexed,
         link.State == LinkState.NotIndexed ? LinkReasons.NotIndexed(link) : null,
-        markdownUrl,
         contentUrl);
 }
 

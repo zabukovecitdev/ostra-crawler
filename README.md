@@ -46,21 +46,22 @@ openssl rand -hex 32   # put the output in .env as DASHBOARD_API_KEY
 docker compose up --build
 ```
 
-The dashboard is on http://localhost:8081 and the API on port 5080. Google sign-in, the API key, rate limits, JavaScript
+The API is on port 5080. The API keys, rate limits, JavaScript
 rendering and the tests are described in [docs/operations.md](docs/operations.md). To search the crawled pages from an AI
 assistant, see the [MCP server](src/SamoBot.Mcp/README.md).
 
-Start a crawl in the dashboard (New crawl) or with the API, then poll its token:
+Start a crawl with the API (or the MCP tools at `/mcp`), then poll its token:
 
 ```bash
 curl -H "X-Api-Key: $DASHBOARD_API_KEY" -H 'Content-Type: application/json' \
-  -d '{"mode":"page","url":"https://example.com/"}' http://localhost:5080/api/v1/crawls
+  -d '{"conversationId":"'"$(uuidgen)"'","mode":"page","url":"https://example.com/"}' http://localhost:5080/api/v1/crawls
 curl -H "X-Api-Key: $DASHBOARD_API_KEY" http://localhost:5080/api/v1/crawls/{token}
+curl -H "X-Api-Key: $DASHBOARD_API_KEY" http://localhost:5080/api/v1/crawls/{token}/content
 ```
 
-`mode` is a preset listed by `GET /api/v1/crawl-modes` (`page`, `site` or `spider`, or one added in configuration). `site` and
-`spider` take `linkLimit` and `maxDepth`, `spider` also `followExternalLinks`; a `page` takes none. For a `page`, the status has
-`result.markdownUrl` when it is done. See [docs/api-contract.md](docs/api-contract.md).
+`mode` is a preset of `Crawler:Modes` (`page`, `site` or `spider`, or one added in configuration). `conversationId` is a UUID your client makes once per conversation; repeating a request with it returns the same crawl. `site` and
+`spider` take `linkLimit` and `maxDepth`, `spider` also `followExternalLinks`; a `page` takes none. The cleaned Markdown is at
+`/api/v1/crawls/{token}/content`. See [docs/api-contract.md](docs/api-contract.md).
 
 ## Interesting parts
 
@@ -101,7 +102,7 @@ Support for a new directive is one class registered in `AddCrawlDirectives`. See
 
 `Core` (domain, use cases, port interfaces, no I/O packages), `Adapters` (PostgreSQL, HTTP, browser, S3 storage, Meilisearch,
 HTML), `Worker`, `Api`, `Migrations`, `SamoBot.Mcp` (search server for AI tools), `Analyzers` (the no-comments analyzer) and
-`Tests`. The dashboard is in `src/frontend/`.
+`Tests`.
 
 The compiler enforces the dependency rule: `Core` references no project.
 

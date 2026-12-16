@@ -1,6 +1,6 @@
 # 0015. Dashboard frontend
 
-Status: Accepted
+Status: Superseded by [0019](0019-remove-the-dashboard.md)
 
 ## Decision
 

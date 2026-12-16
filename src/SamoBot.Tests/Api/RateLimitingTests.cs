@@ -16,7 +16,8 @@ public class RateLimitingTests
     private const int Burst = 3;
 
     private static Task<AuthTestHost> StartAsync(Dictionary<string, string?>? settings = null) =>
-        AuthTestHost.StartAsync(["ann@a.example"], [], extraSettings: settings);
+        AuthTestHost.StartAsync(new Dictionary<string, string?> { ["RateLimiting:AnonymousPermitsPerMinute"] = "5" }
+            .Concat(settings ?? []).GroupBy(pair => pair.Key).ToDictionary(group => group.Key, group => group.Last().Value));
 
     private static HttpRequestMessage From(string address, HttpMethod method, string url)
     {
@@ -25,31 +26,7 @@ public class RateLimitingTests
         return request;
     }
 
-    private static HttpRequestMessage SignIn(string address)
-    {
-        var request = From(address, HttpMethod.Post, AuthRoutes.GoogleSignIn);
-        request.Content = JsonContent.Create(new GoogleSignInRequest("unknown-token"));
-        return request;
-    }
-
-    [Fact]
-    public async Task SignInIsLimitedPerClientAddressWithRetryAfterAndAProblemBody()
-    {
-        await using var host = await StartAsync();
-
-        for (var i = 0; i < Burst; i++)
-        {
-            (await host.Client.SendAsync(SignIn("203.0.113.7"))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        }
-
-        var limited = await host.Client.SendAsync(SignIn("203.0.113.7"));
-        var other = await host.Client.SendAsync(SignIn("203.0.113.8"));
-
-        limited.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
-        limited.Headers.RetryAfter!.Delta!.Value.TotalSeconds.Should().BeGreaterThan(0).And.BeLessThanOrEqualTo(60);
-        (await limited.Content.ReadAsStringAsync()).Should().Contain("Too many requests");
-        other.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-    }
+    private static HttpRequestMessage Anonymous(string address) => From(address, HttpMethod.Get, AuthTestHost.PingPath);
 
     [Fact]
     public async Task UnauthenticatedCallsToProtectedEndpointsAreCountedToo()
@@ -58,11 +35,11 @@ public class RateLimitingTests
 
         for (var i = 0; i < Burst; i++)
         {
-            (await host.Client.SendAsync(From("203.0.113.7", HttpMethod.Get, "/api/v1/me"))).StatusCode
+            (await host.Client.SendAsync(From("203.0.113.7", HttpMethod.Get, AuthTestHost.PingPath))).StatusCode
                 .Should().Be(HttpStatusCode.Unauthorized);
         }
 
-        var limited = await host.Client.SendAsync(From("203.0.113.7", HttpMethod.Get, "/api/v1/me"));
+        var limited = await host.Client.SendAsync(From("203.0.113.7", HttpMethod.Get, AuthTestHost.PingPath));
 
         limited.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
     }
@@ -74,18 +51,18 @@ public class RateLimitingTests
 
         for (var i = 0; i < Burst; i++)
         {
-            var wrong = From("203.0.113.7", HttpMethod.Get, "/api/v1/me");
+            var wrong = From("203.0.113.7", HttpMethod.Get, AuthTestHost.PingPath);
             wrong.Headers.Add(ApiKeyAuthenticationHandler.HeaderName, $"guess-{i}");
             (await host.Client.SendAsync(wrong)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         }
 
-        var blocked = From("203.0.113.7", HttpMethod.Get, "/api/v1/me");
+        var blocked = From("203.0.113.7", HttpMethod.Get, AuthTestHost.PingPath);
         blocked.Headers.Add(ApiKeyAuthenticationHandler.HeaderName, "guess-last");
-        var right = From("203.0.113.7", HttpMethod.Get, "/api/v1/me");
+        var right = From("203.0.113.7", HttpMethod.Get, AuthTestHost.PingPath);
         right.Headers.Add(ApiKeyAuthenticationHandler.HeaderName, AuthTestHost.ApiKey);
 
         (await host.Client.SendAsync(blocked)).StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
-        (await host.Client.SendAsync(right)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await host.Client.SendAsync(right)).StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     [Fact]
@@ -94,13 +71,13 @@ public class RateLimitingTests
         await using var host = await StartAsync(new() { ["RateLimiting:AnonymousPermitsPerMinute"] = "5" });
         for (var i = 0; i <= Burst; i++)
         {
-            await host.Client.SendAsync(From("203.0.113.7", HttpMethod.Get, "/api/v1/me"));
+            await host.Client.SendAsync(From("203.0.113.7", HttpMethod.Get, AuthTestHost.PingPath));
         }
 
-        var signedIn = From("203.0.113.7", HttpMethod.Get, "/api/v1/me");
+        var signedIn = From("203.0.113.7", HttpMethod.Get, AuthTestHost.PingPath);
         signedIn.Headers.Add(ApiKeyAuthenticationHandler.HeaderName, AuthTestHost.ApiKey);
 
-        (await host.Client.SendAsync(signedIn)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await host.Client.SendAsync(signedIn)).StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     [Theory]
@@ -113,25 +90,12 @@ public class RateLimitingTests
         var statuses = new List<HttpStatusCode>();
         for (var i = 0; i <= Burst; i++)
         {
-            var request = From("203.0.113.7", HttpMethod.Get, "/api/v1/me");
+            var request = From("203.0.113.7", HttpMethod.Get, AuthTestHost.PingPath);
             request.Headers.Add(ApiKeyAuthenticationHandler.HeaderName, AuthTestHost.ApiKey);
             statuses.Add((await host.Client.SendAsync(request)).StatusCode);
         }
 
-        statuses.Take(Burst).Should().OnlyContain(s => s == HttpStatusCode.OK);
-        statuses[^1].Should().Be(HttpStatusCode.TooManyRequests);
-    }
-
-    [Fact]
-    public async Task AnAnonymousHubConnectionIsLimitedPerAddress()
-    {
-        await using var host = await StartAsync(new() { ["RateLimiting:AnonymousPermitsPerMinute"] = "5" });
-        var statuses = new List<HttpStatusCode>();
-        for (var i = 0; i <= Burst; i++)
-        {
-            statuses.Add((await host.Client.SendAsync(From("203.0.113.7", HttpMethod.Get, "/hubs/test"))).StatusCode);
-        }
-
+        statuses.Take(Burst).Should().OnlyContain(s => s == HttpStatusCode.NoContent);
         statuses[^1].Should().Be(HttpStatusCode.TooManyRequests);
     }
 
@@ -141,7 +105,7 @@ public class RateLimitingTests
         await using var host = await StartAsync(new() { ["ForwardedHeaders:KnownProxies:0"] = "10.0.0.1" });
         static HttpRequestMessage Via(string client)
         {
-            var request = SignIn("10.0.0.1");
+            var request = Anonymous("10.0.0.1");
             request.Headers.Add("X-Forwarded-For", client);
             return request;
         }
@@ -161,7 +125,7 @@ public class RateLimitingTests
         await using var host = await StartAsync(new() { ["ForwardedHeaders:KnownNetworks:0"] = "172.16.0.0/12" });
         static HttpRequestMessage Via(string client)
         {
-            var request = SignIn("172.18.0.4");
+            var request = Anonymous("172.18.0.4");
             request.Headers.Add("X-Forwarded-For", client);
             return request;
         }
@@ -181,7 +145,7 @@ public class RateLimitingTests
         await using var host = await StartAsync(new() { ["ForwardedHeaders:KnownProxies:0"] = "10.0.0.1" });
         static HttpRequestMessage Spoof(string claimed)
         {
-            var request = SignIn("203.0.113.7");
+            var request = Anonymous("203.0.113.7");
             request.Headers.Add("X-Forwarded-For", claimed);
             return request;
         }
@@ -200,17 +164,16 @@ public class RateLimitingTests
         await using var host = await StartAsync();
         for (var i = 0; i < Burst; i++)
         {
-            await host.Client.SendAsync(SignIn($"2001:db8:1:2::{i + 1}"));
+            await host.Client.SendAsync(Anonymous($"2001:db8:1:2::{i + 1}"));
         }
 
-        (await host.Client.SendAsync(SignIn("2001:db8:1:2:ffff::9"))).StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
-        (await host.Client.SendAsync(SignIn("2001:db8:1:3::1"))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await host.Client.SendAsync(Anonymous("2001:db8:1:2:ffff::9"))).StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        (await host.Client.SendAsync(Anonymous("2001:db8:1:3::1"))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Theory]
     [InlineData("UserPermitsPerMinute")]
     [InlineData("AnonymousPermitsPerMinute")]
-    [InlineData("SignInPermitsPerMinute")]
     [InlineData("ApiKeyFailuresPerMinute")]
     public async Task ANonPositiveLimitStopsTheStartup(string key)
     {
@@ -308,11 +271,11 @@ public class RateLimitingTests
         await using var host = await StartAsync(TwoClients());
         for (var i = 0; i <= Burst; i++)
         {
-            await host.Client.SendAsync(AsClient("key-a", HttpMethod.Get, "/api/v1/me"));
+            await host.Client.SendAsync(AsClient("key-a", HttpMethod.Get, AuthTestHost.PingPath));
         }
 
-        (await host.Client.SendAsync(AsClient("key-a", HttpMethod.Get, "/api/v1/me"))).StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
-        (await host.Client.SendAsync(AsClient("key-b", HttpMethod.Get, "/api/v1/me"))).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await host.Client.SendAsync(AsClient("key-a", HttpMethod.Get, AuthTestHost.PingPath))).StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        (await host.Client.SendAsync(AsClient("key-b", HttpMethod.Get, AuthTestHost.PingPath))).StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     [Fact]
@@ -325,11 +288,11 @@ public class RateLimitingTests
         }
 
         var limited = await host.Client.SendAsync(AsClient("key-a", HttpMethod.Post, "/api/v1/test/crawl-start"));
-        var reads = await host.Client.SendAsync(AsClient("key-a", HttpMethod.Get, "/api/v1/me"));
+        var reads = await host.Client.SendAsync(AsClient("key-a", HttpMethod.Get, AuthTestHost.PingPath));
 
         limited.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
         limited.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
         limited.Headers.RetryAfter!.Delta!.Value.TotalSeconds.Should().BeGreaterThanOrEqualTo(1);
-        reads.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.TooManyRequests);
+        reads.StatusCode.Should().BeOneOf(HttpStatusCode.NoContent, HttpStatusCode.TooManyRequests);
     }
 }

@@ -19,8 +19,8 @@ public class AuthApiKeyTests
 
     private static async Task<HttpStatusCode> CallAsync(Action<HttpRequestMessage> configure)
     {
-        await using var host = await AuthTestHost.StartAsync([], []);
-        var request = AuthTestHost.Request(HttpMethod.Get, "/api/v1/me");
+        await using var host = await AuthTestHost.StartAsync();
+        var request = new HttpRequestMessage(HttpMethod.Get, AuthTestHost.PingPath);
         configure(request);
         var response = await host.Client.SendAsync(request);
         return response.StatusCode;
@@ -58,11 +58,11 @@ public class AuthApiKeyTests
     }
 
     [Fact]
-    public async Task RightKeyIs200()
+    public async Task RightKeyIsAccepted()
     {
         var status = await CallAsync(r => r.Headers.Add("X-Api-Key", AuthTestHost.ApiKey));
 
-        status.Should().Be(HttpStatusCode.OK);
+        status.Should().Be(HttpStatusCode.NoContent);
     }
 
     [Fact]
