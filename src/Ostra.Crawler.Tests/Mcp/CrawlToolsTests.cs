@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using Ostra.Crawler.Api.Authentication;
+using Ostra.Crawler.Api.Hosting;
 using Ostra.Crawler.Api.Mcp;
 using Ostra.Crawler.Core.Content;
 using Ostra.Crawler.Core.Directives;
@@ -33,8 +34,9 @@ public class CrawlToolsTests : IAsyncLifetime
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Development });
         builder.WebHost.UseTestServer();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["DashboardApi:Key"] = Key });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["DashboardApi:Key"] = Key, ["RateLimiting:CrawlStartPermitsPerMinute"] = "1" });
         builder.Services.AddOstraCrawlerAuth(builder.Configuration);
+        builder.Services.AddOstraCrawlerRateLimiting(builder.Configuration);
         builder.Services.AddOstraCrawlerCrawlTools();
         builder.Services.AddSingleton<ICrawlJobRepository>(_jobs);
         builder.Services.AddSingleton<IUrlFrontier>(new FakeUrlFrontier());
@@ -115,6 +117,22 @@ public class CrawlToolsTests : IAsyncLifetime
         var result = await Call(ToolCall("start_crawl", $$"""{"url":"ftp://a.example/","conversationId":"{{Guid.NewGuid()}}"}"""));
 
         result.Body.Should().Contain("isError").And.Contain("only http and https");
+    }
+
+    [Fact]
+    public async Task StartingCrawlsOverMcpTakesFromTheSameBucketAsTheRestEndpoint()
+    {
+        var conversation = Guid.NewGuid();
+        for (var i = 0; i < 3; i++)
+        {
+            (await Call(ToolCall("start_crawl", $$"""{"url":"https://a.example/{{i}}","conversationId":"{{conversation}}"}"""))).Body
+                .Should().NotContain("isError");
+        }
+
+        var limited = await Call(ToolCall("start_crawl", $$"""{"url":"https://a.example/new","conversationId":"{{conversation}}"}"""));
+
+        limited.Body.Should().Contain("isError").And.Contain("Too many crawls started");
+        _jobs.Keyed.Should().HaveCount(3);
     }
 
     [Fact]

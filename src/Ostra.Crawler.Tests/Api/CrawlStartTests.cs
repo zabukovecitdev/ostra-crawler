@@ -5,6 +5,7 @@ using System.Security.Claims;
 using Microsoft.Extensions.Time.Testing;
 using Ostra.Crawler.Api.Contracts;
 using Ostra.Crawler.Api.Crawls;
+using Ostra.Crawler.Api.Hosting;
 using Ostra.Crawler.Core.Domain;
 using Ostra.Crawler.Core.Jobs;
 using Ostra.Crawler.Tests.Fakes;
@@ -23,7 +24,7 @@ public class CrawlStartTests
     {
         var limits = new CrawlLimits { MaxUrlsPerJob = 777 };
         var service = new CrawlJobService(_jobs, _frontier, new FakeEventPublisher(), new FakeTimeProvider(TestData.Now), limits);
-        _starter = new CrawlStarter(service);
+        _starter = new CrawlStarter(service, new CrawlStartLimiter(new RateLimitOptions { CrawlStartPermitsPerMinute = 1 }));
     }
 
     private Task<IResult> Start(CreateCrawlRequest request) =>
@@ -46,6 +47,24 @@ public class CrawlStartTests
         body.StatusUrl.Should().Be($"/api/v1/crawls/{body.Token}");
         accepted.Location.Should().Be(body.StatusUrl);
         _frontier.AddedSeeds.Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public async Task NewCrawlsTakeFromTheCrawlStartBucketButARepeatOfAnActiveCrawlDoesNot()
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            (await Start(Request($"https://a.example/{i}"))).Should().BeOfType<Accepted<CrawlStartedDto>>();
+        }
+
+        var repeat = await Start(Request("https://a.example/0"));
+        var limited = await Start(Request("https://a.example/new"));
+
+        repeat.Should().BeOfType<Accepted<CrawlStartedDto>>();
+        var problem = limited.Should().BeOfType<ResultExtensions.ProblemResult>().Subject;
+        problem.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests);
+        problem.Problem.Detail.Should().Contain("retry in");
+        _jobs.Saved.Should().HaveCount(3);
     }
 
     [Fact]

@@ -29,7 +29,10 @@ public sealed class CrawlJobService(
         return started.IsFailed ? started.ToResult<CrawlJob>() : Result.Ok(await Saved(inserted.Value, ct));
     }
 
-    public async Task<Result<CrawlJob>> CreateAndStart(NewCrawlJob request, CrawlKey key, CancellationToken ct)
+    public Task<Result<CrawlJob>> CreateAndStart(NewCrawlJob request, CrawlKey key, CancellationToken ct) =>
+        CreateAndStart(request, key, OpenCrawlStartGate.Instance, ct);
+
+    public async Task<Result<CrawlJob>> CreateAndStart(NewCrawlJob request, CrawlKey key, ICrawlStartGate gate, CancellationToken ct)
     {
         var built = Build(request);
         if (built.IsFailed)
@@ -41,6 +44,12 @@ public sealed class CrawlJobService(
         if (existing.IsSuccess)
         {
             return Reuse(built.Value, existing.Value);
+        }
+
+        var admitted = gate.TryAdmit(request.OwnerUserId);
+        if (admitted.IsFailed)
+        {
+            return admitted.ToResult<CrawlJob>();
         }
 
         var id = await jobs.InsertKeyed(built.Value, key, limits.MaxActiveCrawlsPerClient, ct);

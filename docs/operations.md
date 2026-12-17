@@ -91,7 +91,7 @@ Token buckets in the API (`Hosting/RateLimitingExtensions.cs`, section `RateLimi
 | `UserPermitsPerMinute` | 300 | Each API client (one bucket per client id). The deprecated `PermitsPerMinute` is still read when this one is not set, and logs a warning at startup. |
 | `AnonymousPermitsPerMinute` | 120 | Each anonymous client address |
 | `ApiKeyFailuresPerMinute` | 10 | An `X-Api-Key` that does not match |
-| `CrawlStartPermitsPerMinute` | 10 | `POST /api/v1/crawls`, per client |
+| `CrawlStartPermitsPerMinute` | 10 | New crawls per client, from `POST /api/v1/crawls` and MCP together |
 
 A bucket holds a burst (a fifth of the per-minute rate, at least 3) and refills steadily. The limiter runs after authentication
 and before authorization, so unauthenticated calls to protected endpoints are counted too.
