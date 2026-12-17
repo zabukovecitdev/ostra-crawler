@@ -96,9 +96,9 @@ public class CrawlToolsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task StartingTwiceWithTheSameConversationReturnsTheSameCrawlAndItsStatusIsReadable()
+    public async Task StartingTwiceForTheSamePageReturnsTheSameCrawlAndItsStatusIsReadable()
     {
-        var arguments = $$"""{"url":"https://a.example/","conversationId":"{{Guid.NewGuid()}}"}""";
+        const string arguments = """{"url":"https://a.example/"}""";
 
         var first = await Call(ToolCall("start_crawl", arguments));
         var second = await Call(ToolCall("start_crawl", arguments));
@@ -114,7 +114,7 @@ public class CrawlToolsTests : IAsyncLifetime
     [Fact]
     public async Task AnInvalidRequestIsAToolErrorThatSaysWhatIsWrong()
     {
-        var result = await Call(ToolCall("start_crawl", $$"""{"url":"ftp://a.example/","conversationId":"{{Guid.NewGuid()}}"}"""));
+        var result = await Call(ToolCall("start_crawl", """{"url":"ftp://a.example/"}"""));
 
         result.Body.Should().Contain("isError").And.Contain("only http and https");
     }
@@ -122,14 +122,13 @@ public class CrawlToolsTests : IAsyncLifetime
     [Fact]
     public async Task StartingCrawlsOverMcpTakesFromTheSameBucketAsTheRestEndpoint()
     {
-        var conversation = Guid.NewGuid();
         for (var i = 0; i < 3; i++)
         {
-            (await Call(ToolCall("start_crawl", $$"""{"url":"https://a.example/{{i}}","conversationId":"{{conversation}}"}"""))).Body
+            (await Call(ToolCall("start_crawl", $$"""{"url":"https://a.example/{{i}}"}"""))).Body
                 .Should().NotContain("isError");
         }
 
-        var limited = await Call(ToolCall("start_crawl", $$"""{"url":"https://a.example/new","conversationId":"{{conversation}}"}"""));
+        var limited = await Call(ToolCall("start_crawl", """{"url":"https://a.example/new"}"""));
 
         limited.Body.Should().Contain("isError").And.Contain("Too many crawls started");
         _jobs.Keyed.Should().HaveCount(3);

@@ -29,43 +29,58 @@ public sealed class CrawlJobService(
         return started.IsFailed ? started.ToResult<CrawlJob>() : Result.Ok(await Saved(inserted.Value, ct));
     }
 
-    public Task<Result<CrawlJob>> CreateAndStart(NewCrawlJob request, CrawlKey key, CancellationToken ct) =>
-        CreateAndStart(request, key, OpenCrawlStartGate.Instance, ct);
+    public Task<Result<StartedCrawl>> CreateAndStart(PageCrawlRequest request, CancellationToken ct) =>
+        CreateAndStart(request, OpenCrawlStartGate.Instance, ct);
 
-    public async Task<Result<CrawlJob>> CreateAndStart(NewCrawlJob request, CrawlKey key, ICrawlStartGate gate, CancellationToken ct)
+    public async Task<Result<StartedCrawl>> CreateAndStart(PageCrawlRequest request, ICrawlStartGate gate, CancellationToken ct)
     {
-        var built = Build(request);
+        var built = Build(request.Job);
         if (built.IsFailed)
         {
-            return built.ToResult<CrawlJob>();
+            return built.ToResult<StartedCrawl>();
         }
 
-        var existing = await jobs.FindActiveByKey(key, ct);
-        if (existing.IsSuccess)
+        var reusable = await FindReusable(request, ct);
+        if (reusable.IsSuccess)
         {
-            return Reuse(built.Value, existing.Value);
+            return Result.Ok(new StartedCrawl(reusable.Value, Cached: true));
         }
 
-        var admitted = gate.TryAdmit(request.OwnerUserId);
-        if (admitted.IsFailed)
-        {
-            return admitted.ToResult<CrawlJob>();
-        }
-
-        var id = await jobs.InsertKeyed(built.Value, key, limits.MaxActiveCrawlsPerClient, ct);
-        if (id.IsFailed)
-        {
-            var winner = await jobs.FindActiveByKey(key, ct);
-            return winner.IsSuccess ? Reuse(built.Value, winner.Value) : id.ToResult<CrawlJob>();
-        }
-
-        await events.Publish(id.Value, CrawlEventTypes.JobCreated, new { seedCount = built.Value.SeedUrls.Count }, ct);
-        var started = await StartOrCancel(id.Value, ct);
-        return started.IsFailed ? started.ToResult<CrawlJob>() : Result.Ok(await Saved(new Inserted(id.Value, built.Value), ct));
+        var admitted = gate.TryAdmit(request.Job.OwnerUserId);
+        return admitted.IsFailed ? admitted.ToResult<StartedCrawl>() : await InsertAndStart(request, built.Value, ct);
     }
 
-    private static Result<CrawlJob> Reuse(CrawlJob requested, CrawlJob existing) =>
-        requested.HasSameOptionsAs(existing) ? Result.Ok(existing) : Result.Fail<CrawlJob>(new CrawlConflictError());
+    private async Task<Result<StartedCrawl>> InsertAndStart(PageCrawlRequest request, CrawlJob job, CancellationToken ct)
+    {
+        var id = await jobs.InsertKeyed(job, request.Key, limits.MaxActiveCrawlsPerClient, ct);
+        if (id.IsFailed)
+        {
+            var winner = id.HasError<DuplicateCrawlKeyError>() ? await FindReusable(request, ct) : id.ToResult<CrawlJob>();
+            return winner.IsSuccess ? Result.Ok(new StartedCrawl(winner.Value, Cached: true)) : id.ToResult<StartedCrawl>();
+        }
+
+        await events.Publish(id.Value, CrawlEventTypes.JobCreated, new { seedCount = job.SeedUrls.Count }, ct);
+        var started = await StartOrCancel(id.Value, ct);
+        return started.IsFailed
+            ? started.ToResult<StartedCrawl>()
+            : Result.Ok(new StartedCrawl(await Saved(new Inserted(id.Value, job), ct), Cached: false));
+    }
+
+    private Task<Result<CrawlJob>> FindReusable(PageCrawlRequest request, CancellationToken ct)
+    {
+        var now = timeProvider.GetUtcNow();
+        return jobs.FindReusable(request.Key, now - limits.FreshnessFor(request.MaxAgeSeconds), now - limits.FailureFreshness, ct);
+    }
+
+    public async Task<Result> CancelAsOwner(CrawlJob job, string? caller, CancellationToken ct)
+    {
+        if (job.OwnerUserId is { } owner && !string.Equals(owner, caller, StringComparison.Ordinal))
+        {
+            return Result.Fail(new NotCrawlOwnerError());
+        }
+
+        return await Cancel(job.Id, ct);
+    }
 
     private async Task<Result> StartOrCancel(int id, CancellationToken ct)
     {

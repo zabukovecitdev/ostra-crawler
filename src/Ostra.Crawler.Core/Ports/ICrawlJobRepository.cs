@@ -11,11 +11,11 @@ public interface ICrawlJobRepository
 
     Task<IReadOnlyList<CrawlJob>> ListRecent(int limit, CancellationToken ct);
 
-    Task<Result<CrawlJob>> FindActiveByKey(CrawlKey key, CancellationToken ct);
+    Task<Result<CrawlJob>> FindReusable(PageKey key, DateTimeOffset freshSince, DateTimeOffset failureFreshSince, CancellationToken ct);
 
     Task<int> Insert(CrawlJob job, CancellationToken ct);
 
-    Task<Result<int>> InsertKeyed(CrawlJob job, CrawlKey key, int maxActivePerOwner, CancellationToken ct);
+    Task<Result<int>> InsertKeyed(CrawlJob job, PageKey key, int maxActivePerOwner, CancellationToken ct);
 
     Task Save(CrawlJob job, CancellationToken ct);
 

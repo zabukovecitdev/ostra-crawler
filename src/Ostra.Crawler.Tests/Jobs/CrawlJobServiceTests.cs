@@ -344,39 +344,4 @@ public class CrawlJobServiceTests
 
         _events.Published.Should().ContainSingle(e => e.EventType == CrawlEventTypes.JobRecrawlRequested);
     }
-
-    [Fact]
-    public async Task ReplayWithTheSameKeyReturnsTheSameJobWithoutInsertingAgain()
-    {
-        var key = CrawlKey.For(Guid.NewGuid(), "https://a.example/start");
-
-        var first = await _service.CreateAndStart(Request("https://a.example/start"), key, default);
-        var replay = await _service.CreateAndStart(Request("https://a.example/start"), key, default);
-
-        replay.Value.Token.Should().Be(first.Value.Token);
-        _jobs.Keyed.Should().ContainSingle();
-    }
-
-    [Fact]
-    public async Task ReplayWithDifferentOptionsIsAConflict()
-    {
-        var key = CrawlKey.For(Guid.NewGuid(), "https://a.example/start");
-        await _service.CreateAndStart(Request("https://a.example/start"), key, default);
-
-        var replay = await _service.CreateAndStart(TestJobs.Custom(null, ["https://a.example/start"], 5, 100, false), key, default);
-
-        replay.Errors.Should().ContainSingle(error => error is CrawlConflictError);
-    }
-
-    [Fact]
-    public async Task AFailedJobFreesTheKeyForANewJob()
-    {
-        var key = CrawlKey.For(Guid.NewGuid(), "https://a.example/start");
-        var first = await _service.CreateAndStart(Request("https://a.example/start"), key, default);
-        first.Value.Cancel(TestData.Now);
-
-        var replay = await _service.CreateAndStart(Request("https://a.example/start"), key, default);
-
-        replay.Value.Token.Should().NotBe(first.Value.Token);
-    }
 }

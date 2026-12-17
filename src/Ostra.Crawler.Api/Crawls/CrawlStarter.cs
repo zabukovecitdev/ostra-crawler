@@ -8,16 +8,10 @@ namespace Ostra.Crawler.Api.Crawls;
 
 public sealed class CrawlStarter(CrawlJobService service, CrawlStartLimiter limiter)
 {
-    public async Task<Result<CrawlJob>> Start(CreateCrawlRequest request, string? owner, CancellationToken ct)
+    public async Task<Result<StartedCrawl>> Start(CreateCrawlRequest request, string? owner, CancellationToken ct)
     {
-        var input = CrawlRequestMapper.ToNewJob(request, owner);
-        if (input.IsFailed)
-        {
-            return input.ToResult<CrawlJob>();
-        }
-
-        var key = CrawlKey.For(request.ConversationId.GetValueOrDefault(), request.Url);
-        return await service.CreateAndStart(input.Value, key, limiter, ct);
+        var input = CrawlRequestMapper.ToPageRequest(request, owner);
+        return input.IsFailed ? input.ToResult<StartedCrawl>() : await service.CreateAndStart(input.Value, limiter, ct);
     }
 
     public static bool IsInvalidRequest(ResultBase failure) =>

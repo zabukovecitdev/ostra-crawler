@@ -16,7 +16,7 @@ public static class ResultExtensions
         new(typeof(NotFoundError), StatusCodes.Status404NotFound, "Not found."),
         new(typeof(ArchiveForbiddenError), StatusCodes.Status403Forbidden, "Stored copy not available."),
         new(typeof(TooManyRequestsError), StatusCodes.Status429TooManyRequests, "Too many requests."),
-        new(typeof(CrawlConflictError), StatusCodes.Status422UnprocessableEntity, "Conversation conflict."),
+        new(typeof(NotCrawlOwnerError), StatusCodes.Status403Forbidden, "Not your crawl."),
         new(typeof(UnsupportedContentError), StatusCodes.Status415UnsupportedMediaType, "Content type not supported."),
         new(typeof(PageSkippedError), StatusCodes.Status422UnprocessableEntity, "Page skipped.")
     ];

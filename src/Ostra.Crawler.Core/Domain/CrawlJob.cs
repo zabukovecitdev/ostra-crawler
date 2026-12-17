@@ -55,9 +55,6 @@ public sealed class CrawlJob
             .DistinctBy(seed => seed.NormalizedUrl)
             .ToList();
 
-    public bool HasSameOptionsAs(CrawlJob other) =>
-        Mode == other.Mode && UseJsRendering == other.UseJsRendering && Settings == other.Settings;
-
     public Result Start(DateTimeOffset now)
     {
         var result = Transition(Status is CrawlJobStatus.Pending or CrawlJobStatus.Paused, CrawlJobStatus.Running, now);

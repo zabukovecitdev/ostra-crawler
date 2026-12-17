@@ -57,6 +57,10 @@ The limits of the server are in `Crawler`:
 | Setting | Default | Meaning |
 |---|---|---|
 | `MaxUrlsPerJob` | `50000` | The ceiling of the URL limit of every crawl . A crawl without a limit gets it. Environment variable `Crawler__MaxUrlsPerJob`, `CRAWLER_MAX_URLS_PER_JOB` in `.env` |
+| `MaxActiveCrawlsPerClient` | `5` | Crawls one client may have queued or running at once |
+| `DefaultFreshnessSeconds` | `3600` | How old a stored copy of a page may be and still be returned instead of fetching the page again, when the request sets no `maxAgeSeconds` |
+| `MinFreshnessSeconds` | `300` | The floor of `maxAgeSeconds`: a client cannot make Ostra fetch one page more often than this |
+| `FailureFreshnessSeconds` | `300` | How long a crawl that found no page (404, robots disallow, blocked address) is returned instead of trying again |
 
 The API reads the limits when it creates the job, so set them on the `api` service; `compose.yaml` passes
 `Crawler__MaxUrlsPerJob` to the `api` and the `worker`. The settings are stored on the job, so changing a limit affects new crawls only.

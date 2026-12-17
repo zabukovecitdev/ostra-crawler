@@ -29,21 +29,19 @@ public sealed class CrawlTools(
     IHttpContextAccessor http)
 {
     [McpServerTool(Name = "start_crawl")]
-    [Description("Fetches one page and returns a crawl id. Calling it again with the same conversation id and URL returns the same crawl.")]
+    [Description("Fetches one page and returns a crawl id. A recent crawl of the same page is returned instead of fetching it again.")]
     public async Task<CrawlStarted> StartCrawl(
         [Description("The absolute http or https URL to crawl")] string url,
-        [Description("A UUID that your client generates once per conversation; it makes retries safe")] Guid conversationId,
         [Description("Render the page with a browser, for pages that need JavaScript")] bool renderJs = false,
         CancellationToken cancellationToken = default)
     {
         var request = new CreateCrawlRequest
         {
-            ConversationId = conversationId,
             Url = url,
             RenderJs = renderJs
         };
         var owner = http.HttpContext?.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        var job = (await starter.Start(request, owner, cancellationToken)).OrThrow();
+        var (job, _) = (await starter.Start(request, owner, cancellationToken)).OrThrow();
         return new CrawlStarted(job.Token, CrawlStatusService.Describe(job, null).Word);
     }
 

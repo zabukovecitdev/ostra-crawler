@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -20,7 +21,32 @@ public class CrawlCancelTests
         _service = new CrawlJobService(_jobs, new FakeUrlFrontier(), new FakeEventPublisher(), new FakeTimeProvider(TestData.Now), new CrawlLimits());
     }
 
-    private Task<IResult> Cancel(Guid token) => CrawlHandlers.Cancel(token, _service, _jobs, CancellationToken.None);
+    private Task<IResult> Cancel(Guid token, string? caller = null) =>
+        CrawlHandlers.Cancel(token, Caller(caller), _service, _jobs, CancellationToken.None);
+
+    private static ClaimsPrincipal Caller(string? id) =>
+        id is null ? new ClaimsPrincipal() : new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, id)], "test"));
+
+    private CrawlJob AddOwned(string owner)
+    {
+        var job = new CrawlJob { Id = 9, Token = Guid.NewGuid(), OwnerUserId = owner, SeedUrls = ["https://a.example/"], AllowedHosts = ["a.example"] };
+        job.Start(TestData.Now);
+        _jobs.Add(job);
+        return job;
+    }
+
+    [Fact]
+    public async Task OnlyTheOwnerCanCancelACrawlOthersAreWaitingOn()
+    {
+        var job = AddOwned("agent-a");
+
+        var other = await Cancel(job.Token, "agent-b");
+        var owner = await Cancel(job.Token, "agent-a");
+
+        other.Should().BeOfType<ResultExtensions.ProblemResult>().Which.StatusCode.Should().Be(403);
+        owner.Should().BeOfType<NoContent>();
+        _jobs.Saved.Should().ContainSingle().Which.Status.Should().Be(CrawlJobStatus.Cancelled);
+    }
 
     [Fact]
     public async Task CancellingARunningCrawlAnswersNoContent()

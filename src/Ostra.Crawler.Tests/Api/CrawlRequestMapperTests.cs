@@ -7,7 +7,7 @@ namespace Ostra.Crawler.Tests.Api;
 public class CrawlRequestMapperTests
 {
     private static CreateCrawlRequest Request(bool? renderJs = null) =>
-        new() { ConversationId = Guid.NewGuid(), Url = "https://a.example/", RenderJs = renderJs };
+        new() { Url = "https://a.example/", RenderJs = renderJs };
 
     private static string Field(FluentResults.IError error) => (string)error.Metadata[CrawlRequestMapper.FieldKey];
 
@@ -28,10 +28,21 @@ public class CrawlRequestMapperTests
         CrawlRequestMapper.ToNewJob(Request(renderJs), null).Value.UseJsRendering.Should().Be(expected);
 
     [Fact]
-    public void EveryProblemOfTheRequestIsCollectedTogether()
+    public void AnInvalidUrlIsAProblemOfTheUrlField()
     {
         var request = new CreateCrawlRequest { Url = "ftp://a.example/" };
 
-        CrawlRequestMapper.ToNewJob(request, null).Errors.Select(Field).Should().BeEquivalentTo("conversationId", "url");
+        CrawlRequestMapper.ToNewJob(request, null).Errors.Select(Field).Should().OnlyContain(field => field == "url");
+    }
+
+    [Fact]
+    public void APageRequestIsKeyedByTheUrlAndRenderModeAndCarriesTheMaxAge()
+    {
+        var request = new CreateCrawlRequest { Url = "https://a.example/", RenderJs = true, MaxAgeSeconds = 600 };
+
+        var page = CrawlRequestMapper.ToPageRequest(request, "u1").Value;
+
+        page.Key.Should().Be(PageKey.For("https://a.example/", renderJs: true));
+        page.MaxAgeSeconds.Should().Be(600);
     }
 }

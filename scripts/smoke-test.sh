@@ -36,7 +36,7 @@ wait_for() {
     fail "$description (gave up after ${seconds}s)"
 }
 
-new_conversation() { cat /proc/sys/kernel/random/uuid; }
+new_uuid() { cat /proc/sys/kernel/random/uuid; }
 start_crawl() { post /api/v1/crawls "$1" | jq -r .token; }
 crawl_status() { api "/api/v1/crawls/$1"; }
 crawl_done() { crawl_status "$1" | tee /dev/stderr | jq -e '.done == true' > /dev/null; }
@@ -50,15 +50,15 @@ expect_status() {
 echo "API"
 wait_for "API is ready (/health/ready)" 180 curl -sS --fail-with-body "$API/health/ready"
 curl -sS --fail-with-body "$API/health/live" > /dev/null && pass "API is live (/health/live)" || fail "API /health/live failed"
-missing=$(new_conversation)
+missing=$(new_uuid)
 expect_status 404 "API answers with the API key" "/api/v1/crawls/$missing"
 code=$(curl -s -o /dev/null -w '%{http_code}' "$API/api/v1/crawls/$missing")
 [ "$code" = 401 ] && pass "API refuses a call without a key (401)" || fail "API without a key answered $code, expected 401"
 
 echo "Crawl"
-expect_status 400 "a private address is refused" /api/v1/crawls "{\"conversationId\":\"$(new_conversation)\",\"url\":\"http://localhost/\"}"
+expect_status 400 "a private address is refused" /api/v1/crawls "{\"url\":\"http://localhost/\"}"
 
-token=$(start_crawl "{\"conversationId\":\"$(new_conversation)\",\"url\":\"$URL\"}")
+token=$(start_crawl "{\"url\":\"$URL\"}")
 [ -n "$token" ] && [ "$token" != null ] && pass "crawl $token started" || fail "crawl not started"
 wait_for "crawl completes" 300 crawl_done "$token"
 [ "$(crawl_status "$token" | jq -r .status)" = completed ] && pass "crawl completed" || fail "crawl did not complete: $(crawl_status "$token")"

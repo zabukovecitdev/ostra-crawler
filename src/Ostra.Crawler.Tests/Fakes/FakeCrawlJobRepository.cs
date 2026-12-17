@@ -35,16 +35,50 @@ public sealed class FakeCrawlJobRepository : ICrawlJobRepository
         return Task.FromResult(id);
     }
 
-    public Dictionary<string, CrawlJob> Keyed { get; } = [];
+    public List<KeyValuePair<string, CrawlJob>> Keyed { get; } = [];
 
-    public Task<Result<CrawlJob>> FindActiveByKey(CrawlKey key, CancellationToken ct) =>
-        Task.FromResult(Keyed.TryGetValue(key.Hash, out var job) && job.Status is not (CrawlJobStatus.Failed or CrawlJobStatus.Cancelled)
-            ? Result.Ok(job)
-            : Result.Fail<CrawlJob>(new NotFoundError("missing")));
+    public Dictionary<Guid, DateTimeOffset> PageFetchedAt { get; } = [];
 
-    public Task<Result<int>> InsertKeyed(CrawlJob job, CrawlKey key, int maxActivePerOwner, CancellationToken ct)
+    public HashSet<Guid> TransientFailures { get; } = [];
+
+    public CrawlJob? RaceWinner { get; set; }
+
+    public Task<Result<CrawlJob>> FindReusable(PageKey key, DateTimeOffset freshSince, DateTimeOffset failureFreshSince, CancellationToken ct)
     {
-        var active = Keyed.Values.Count(other => other.OwnerUserId == job.OwnerUserId && other.Status is CrawlJobStatus.Pending or CrawlJobStatus.Running);
+        var job = Keyed
+            .Where(pair => pair.Key == key.Hash)
+            .Select(pair => pair.Value)
+            .Where(candidate => IsInFlight(candidate) || IsReusable(candidate, freshSince, failureFreshSince))
+            .OrderByDescending(IsInFlight)
+            .ThenByDescending(candidate => candidate.CompletedAt)
+            .FirstOrDefault();
+        return Task.FromResult(job is null ? Result.Fail<CrawlJob>(new NotFoundError("missing")) : Result.Ok(job));
+    }
+
+    private static bool IsInFlight(CrawlJob job) => job.Status is CrawlJobStatus.Pending or CrawlJobStatus.Running or CrawlJobStatus.Paused;
+
+    private bool IsReusable(CrawlJob job, DateTimeOffset freshSince, DateTimeOffset failureFreshSince)
+    {
+        if (job.Status != CrawlJobStatus.Completed)
+        {
+            return false;
+        }
+
+        return PageFetchedAt.TryGetValue(job.Token, out var fetchedAt)
+            ? fetchedAt >= freshSince
+            : job.CompletedAt >= failureFreshSince && !TransientFailures.Contains(job.Token);
+    }
+
+    public Task<Result<int>> InsertKeyed(CrawlJob job, PageKey key, int maxActivePerOwner, CancellationToken ct)
+    {
+        if (RaceWinner is { } winner)
+        {
+            RaceWinner = null;
+            Keyed.Add(new KeyValuePair<string, CrawlJob>(key.Hash, winner));
+            return Task.FromResult(Result.Fail<int>(new DuplicateCrawlKeyError()));
+        }
+
+        var active = Keyed.Select(pair => pair.Value).Count(other => other.OwnerUserId == job.OwnerUserId && other.Status is CrawlJobStatus.Pending or CrawlJobStatus.Running);
         if (job.OwnerUserId is not null && active >= maxActivePerOwner)
         {
             return Task.FromResult(Result.Fail<int>(new TooManyRequestsError("Cap reached.", 60)));
@@ -52,7 +86,7 @@ public sealed class FakeCrawlJobRepository : ICrawlJobRepository
 
         var id = _nextId++;
         _jobs[id] = job;
-        Keyed[key.Hash] = job;
+        Keyed.Add(new KeyValuePair<string, CrawlJob>(key.Hash, job));
         return Task.FromResult(Result.Ok(id));
     }
 

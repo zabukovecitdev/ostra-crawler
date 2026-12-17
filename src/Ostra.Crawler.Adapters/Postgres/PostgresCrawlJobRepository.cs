@@ -30,9 +30,24 @@ public sealed class PostgresCrawlJobRepository(NpgsqlDataSource dataSource) : IC
         RETURNING "Id"
         """;
 
-    private const string GetByKeySql = $"""
+    private const string InFlight = "('Pending', 'Running', 'Paused')";
+
+    private const string FindReusableSql = $"""
         SELECT {Columns} FROM "{TableNames.CrawlJobs}" j
-        WHERE j."IdempotencyKey" = @Key AND j."Status" NOT IN ('Failed', 'Cancelled')
+        WHERE j."PageKey" = @Key
+          AND (j."Status" IN {InFlight}
+               OR (j."Status" = 'Completed' AND EXISTS (
+                       SELECT 1 FROM "{TableNames.DiscoveredUrls}" u
+                       JOIN "{TableNames.UrlFetches}" f ON f."Id" = u."LastFetchId"
+                       WHERE u."CrawlJobId" = j."Id" AND f."ObjectName" IS NOT NULL AND f."FetchedAt" >= @FreshSince))
+               OR (j."Status" = 'Completed' AND j."CompletedAt" >= @FailureFreshSince
+                   AND NOT EXISTS (
+                       SELECT 1 FROM "{TableNames.DiscoveredUrls}" u
+                       LEFT JOIN "{TableNames.UrlFetches}" f ON f."Id" = u."LastFetchId"
+                       WHERE u."CrawlJobId" = j."Id"
+                         AND (f."ObjectName" IS NOT NULL OR u."FailReason" = 'max-failures'))))
+        ORDER BY j."Status" IN {InFlight} DESC, j."CompletedAt" DESC NULLS LAST, j."Id" DESC
+        LIMIT 1
         """;
 
     private const int ActiveCapRetryAfterSeconds = 60;
@@ -46,11 +61,11 @@ public sealed class PostgresCrawlJobRepository(NpgsqlDataSource dataSource) : IC
     private const string InsertKeyedSql = $"""
         INSERT INTO "{TableNames.CrawlJobs}"
             ("OwnerUserId", "Status", "SeedUrls", "AllowedHosts", "UseJsRendering", "Mode", "Settings", "Token", "CreatedAt", "UpdatedAt",
-             "ConversationId", "IdempotencyKey")
+             "PageKey")
         VALUES
             (@OwnerUserId, @Status, @SeedUrls, @AllowedHosts, @UseJsRendering, @Mode, @Settings::jsonb, @Token, @CreatedAt, @UpdatedAt,
-             @ConversationId, @Key)
-        ON CONFLICT ("IdempotencyKey") WHERE "IdempotencyKey" IS NOT NULL AND "Status" NOT IN ('Failed', 'Cancelled') DO NOTHING
+             @Key)
+        ON CONFLICT ("PageKey") WHERE "PageKey" IS NOT NULL AND "Status" IN {InFlight} DO NOTHING
         RETURNING "Id"
         """;
 
@@ -105,14 +120,15 @@ public sealed class PostgresCrawlJobRepository(NpgsqlDataSource dataSource) : IC
         return await connection.ExecuteScalarAsync<int>(new CommandDefinition(InsertSql, Parameters(job), cancellationToken: ct));
     }
 
-    public async Task<Result<CrawlJob>> FindActiveByKey(CrawlKey key, CancellationToken ct)
+    public async Task<Result<CrawlJob>> FindReusable(PageKey key, DateTimeOffset freshSince, DateTimeOffset failureFreshSince, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        var job = await connection.QuerySingleOrDefaultAsync<CrawlJob>(new CommandDefinition(GetByKeySql, new { Key = key.Hash }, cancellationToken: ct));
-        return job is null ? Result.Fail<CrawlJob>(new NotFoundError("No active crawl has this key.")) : Result.Ok(job);
+        var parameters = new { Key = key.Hash, FreshSince = freshSince, FailureFreshSince = failureFreshSince };
+        var job = await connection.QuerySingleOrDefaultAsync<CrawlJob>(new CommandDefinition(FindReusableSql, parameters, cancellationToken: ct));
+        return job is null ? Result.Fail<CrawlJob>(new NotFoundError("No reusable crawl of this page.")) : Result.Ok(job);
     }
 
-    public async Task<Result<int>> InsertKeyed(CrawlJob job, CrawlKey key, int maxActivePerOwner, CancellationToken ct)
+    public async Task<Result<int>> InsertKeyed(CrawlJob job, PageKey key, int maxActivePerOwner, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
@@ -127,7 +143,6 @@ public sealed class PostgresCrawlJobRepository(NpgsqlDataSource dataSource) : IC
         }
 
         var parameters = new DynamicParameters(Parameters(job));
-        parameters.Add("ConversationId", key.ConversationId);
         parameters.Add("Key", key.Hash);
         var id = await connection.ExecuteScalarAsync<int?>(new CommandDefinition(InsertKeyedSql, parameters, transaction, cancellationToken: ct));
         await transaction.CommitAsync(ct);
