@@ -89,8 +89,8 @@ public class CrawlToolsTests : IAsyncLifetime
     private static System.Text.Json.JsonElement ToolResult(string body)
     {
         var data = body.Split('\n').First(line => line.StartsWith("data: ", StringComparison.Ordinal))["data: ".Length..];
-        var text = System.Text.Json.JsonDocument.Parse(data).RootElement.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!;
-        return System.Text.Json.JsonDocument.Parse(text).RootElement;
+        var text = System.Text.Json.JsonElement.Parse(data).GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!;
+        return System.Text.Json.JsonElement.Parse(text);
     }
 
     private static string? Text(System.Text.Json.JsonElement result, string name) =>
