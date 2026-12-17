@@ -215,4 +215,34 @@ public class MarkdownSliceTests
 
         slice.Text.Should().Be("line 2\n\n# comment in code\n");
     }
+
+    [Fact]
+    public void AFenceRightAfterAParagraphIsStillACutPoint()
+    {
+        var markdown = "Some text\n```\ncode line one\n\ncode line two\ncode line three\n```\n";
+
+        var slice = MarkdownSlice.Cut(markdown, 0, 40);
+
+        slice.Text.Should().Be("Some text\n");
+    }
+
+    [Fact]
+    public void ALineIndentedFourSpacesIsCodeNotAFence()
+    {
+        var markdown = "```\n    ```\n\nstill code\n```\n\nAfter the block, long text.\n";
+
+        var slice = MarkdownSlice.Cut(markdown, 0, 36);
+
+        slice.Text.Should().Be("```\n    ```\n\nstill code\n```\n\n");
+    }
+
+    [Fact]
+    public void AFenceIndentedUpToThreeSpacesStillCounts()
+    {
+        var markdown = "Intro.\n\n   ```\ncode\n\nmore code\n   ```\n\nAfter the block, long text.\n";
+
+        var slice = MarkdownSlice.Cut(markdown, 0, 30);
+
+        slice.Text.Should().Be("Intro.\n\n");
+    }
 }
