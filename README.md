@@ -1,6 +1,6 @@
-# SamoBot
+# ostra-crawler
 
-SamoBot is a polite web crawler with a live dashboard. It obeys robots.txt and the directives of each page, paces every host
+ostra-crawler is a polite web crawler with a live dashboard. It obeys robots.txt and the directives of each page, paces every host
 by how fast it answers, and refuses to connect to private addresses. PostgreSQL is the only queue: the frontier, the fetches,
 the parsed pages, the jobs and the events all live in one database. Crawled pages are indexed in Meilisearch, and an MCP server
 makes that search available to AI assistants.
@@ -38,7 +38,7 @@ docker compose up --build
 
 The API is on port 5080. The API keys, rate limits, JavaScript
 rendering and the tests are described in [docs/operations.md](docs/operations.md). To search the crawled pages from an AI
-assistant, see the [MCP server](src/SamoBot.Mcp/README.md).
+assistant, see the [MCP server](src/Ostra.Crawler.Mcp/README.md).
 
 Start a crawl with the API (or the MCP tools at `/mcp`), then poll its token:
 
@@ -83,14 +83,14 @@ concurrent request. Completing the URL releases the hold in the same transaction
 
 robots.txt is always obeyed, and no job or setting turns it off. Meta robots tags, the X-Robots-Tag header, canonical links
 and `<base href>` are all decided in one place,
-`src/SamoBot.Core/Directives`, which produces a `PagePolicy` for each page. The strictest value wins when sources disagree.
+`src/Ostra.Crawler.Core/Directives`, which produces a `PagePolicy` for each page. The strictest value wins when sources disagree.
 Support for a new directive is one class registered in `AddCrawlDirectives`. See
 [crawl directives](docs/architecture.md#crawl-directives-what-sites-allow) and [ADR 0005](docs/adr/0005-crawl-directives.md).
 
 ## Projects
 
 `Core` (domain, use cases, port interfaces, no I/O packages), `Adapters` (PostgreSQL, HTTP, browser, S3 storage, Meilisearch,
-HTML), `Worker`, `Api`, `Migrations`, `SamoBot.Mcp` (search server for AI tools), `Analyzers` (the no-comments analyzer) and
+HTML), `Worker`, `Api`, `Migrations`, `Ostra.Crawler.Mcp` (search server for AI tools), `Analyzers` (the no-comments analyzer) and
 `Tests`.
 
 The compiler enforces the dependency rule: `Core` references no project.
@@ -100,7 +100,7 @@ The compiler enforces the dependency rule: `Core` references no project.
 The build fails when a method or function breaks the analyzer limits for C# and TypeScript: complexity, length, parameters,
 nesting and file size (see [the limits](docs/architecture.md#limits-the-build-enforces-them)). Source files have no comments.
 Decisions live in ADRs ([ADR 0001](docs/adr/0001-decisions-live-in-adrs-not-comments.md)), and a baseline that may only shrink
-keeps it that way. Stryker.NET mutation testing checks the tests of `SamoBot.Core` and fails below a score of 75 %
+keeps it that way. Stryker.NET mutation testing checks the tests of `Ostra.Crawler.Core` and fails below a score of 75 %
 ([mutation testing](docs/mutation-testing.md)).
 
 ## Documentation
@@ -110,4 +110,4 @@ keeps it that way. Stryker.NET mutation testing checks the tests of `SamoBot.Cor
 - [docs/api-contract.md](docs/api-contract.md): the HTTP API of the dashboard
 - [docs/adr/](docs/adr/README.md): the architecture decision records
 - [docs/mutation-testing.md](docs/mutation-testing.md): mutation testing with Stryker.NET
-- [src/SamoBot.Mcp/README.md](src/SamoBot.Mcp/README.md): the MCP search server
+- [src/Ostra.Crawler.Mcp/README.md](src/Ostra.Crawler.Mcp/README.md): the MCP search server

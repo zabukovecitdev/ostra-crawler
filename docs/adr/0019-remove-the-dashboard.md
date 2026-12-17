@@ -4,7 +4,7 @@ Status: Accepted. Supersedes [0015](0015-dashboard-frontend.md).
 
 ## Context
 
-SamoBot now has one purpose: crawl a site politely, clean what it fetched, and hand safe Markdown to an AI agent. The dashboard
+ostra-crawler now has one purpose: crawl a site politely, clean what it fetched, and hand safe Markdown to an AI agent. The dashboard
 (React frontend, Google sign-in, cookie sessions, CSRF and origin checks, CORS, SignalR and twelve read controllers behind it)
 served people browsing hosts, pages, analytics and search. Agents use none of it, and it made up most of the API surface.
 
@@ -23,6 +23,6 @@ this API.
 ## Consequences
 
 - Core ports and adapters that only the removed controllers read (analytics queries, host and page readers, the search query
-  port used by `SamoBot.Mcp`) stay for now. The analytics queries went in [step 5](0020-remove-analytics.md); the rest go when the tables are dropped.
+  port used by `Ostra.Crawler.Mcp`) stay for now. The analytics queries went in [step 5](0020-remove-analytics.md); the rest go when the tables are dropped.
 - Existing sessions and `Google:*`, `Auth:*` and `Cors:*` settings have no effect and can be deleted from deployments.
 - `RateLimiting:SignInPermitsPerMinute` is gone.

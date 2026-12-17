@@ -6,7 +6,7 @@ description: Audit the code comments of the repository (or of the paths given as
 # /delete-comment
 
 The repository bans code comments (ADR `docs/adr/0001-decisions-live-in-adrs-not-comments.md`). This skill removes the
-comments that are left and keeps their knowledge. `$ARGUMENTS` are optional git pathspecs (for example `src/SamoBot.Core`).
+comments that are left and keeps their knowledge. `$ARGUMENTS` are optional git pathspecs (for example `src/Ostra.Crawler.Core`).
 Without them, the whole repository is in scope.
 
 The helper is `.claude/skills/delete-comment/comments.py`, run from the repository root with `python3`.
@@ -63,8 +63,8 @@ adopting the rule on new code that already has comments. Never use it to let a n
 ## 5. Verify
 
 ```bash
-dotnet build SamoBot.sln -warnaserror
-dotnet test src/SamoBot.Tests --no-build --filter "Category!=Integration"
+dotnet build Ostra.Crawler.sln -warnaserror
+dotnet test src/Ostra.Crawler.Tests --no-build --filter "Category!=Integration"
 (cd src/frontend && npm run lint && npm run typecheck && npm test)
 ```
 

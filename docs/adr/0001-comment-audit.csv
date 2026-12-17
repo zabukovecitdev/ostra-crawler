@@ -271,7 +271,7 @@ src/SamoBot.Core/Directives/Rules/NoIndexRule.cs,3,1,Decision Record,ADR 0005,"/
 src/SamoBot.Core/Directives/Rules/NoSnippetRule.cs,3,1,Tautology,,/// <summary>nosnippet: search results show the page without a text excerpt.</summary>
 src/SamoBot.Core/Directives/Rules/NonCanonicalPageRule.cs,5,4,Decision Record,ADR 0005,"/// <summary> /// A page whose canonical URL is another page is a copy: it is not indexed, so search shows the main version only. The /// canonical URL itself i"
 src/SamoBot.Core/Directives/Rules/UnavailableAfterRule.cs,3,1,Decision Record,ADR 0005,/// <summary>unavailable_after: DATE: the page leaves the search index at that time. A date that cannot be read is ignored.</summary>
-src/SamoBot.Core/Directives/Sources/MetaRobotsTagSource.cs,3,3,Decision Record,ADR 0005,"/// <summary> /// &lt;meta name=""robots""&gt; (every crawler) and &lt;meta name=""samobot""&gt; (this crawler), matched without regard to case. /// </summary>"
+src/SamoBot.Core/Directives/Sources/MetaRobotsTagSource.cs,3,3,Decision Record,ADR 0005,"/// <summary> /// &lt;meta name=""robots""&gt; (every crawler) and &lt;meta name=""ostracrawler""&gt; (this crawler), matched without regard to case. /// </summary>"
 src/SamoBot.Core/Directives/Sources/XRobotsTagSource.cs,3,1,Decision Record,ADR 0005,/// <summary>The X-Robots-Tag response header. Each value may be aimed at one crawler; values for other crawlers are ignored.</summary>
 src/SamoBot.Core/Domain/AnalyticsModels.cs,39,1,Tautology,,/// <summary>A media type and how many fetches returned it. Stored is true when the crawler keeps that type.</summary>
 src/SamoBot.Core/Domain/AnalyticsWindow.cs,17,1,Tautology,,/// <summary>A time window over UrlFetches.FetchedAt. A null From means no lower bound.</summary>

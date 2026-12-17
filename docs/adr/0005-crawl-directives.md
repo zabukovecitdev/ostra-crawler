@@ -47,11 +47,11 @@ interface it implements. `ParsePageHandler` decides nothing itself.
 - `unavailable_after` dates may be ISO 8601, RFC 822/1123 or RFC 850, with a numeric offset or a common zone name (GMT, UTC,
   PST, EST, ...). A date without a zone is read as UTC.
 
-**Sources.** `<meta name="robots">` applies to every crawler and `<meta name="samobot">` to this one, matched without regard to
+**Sources.** `<meta name="robots">` applies to every crawler and `<meta name="ostracrawler">` to this one, matched without regard to
 case. The X-Robots-Tag value may target one crawler, and values for other crawlers are ignored. `ParsedPage.MetaTags` keeps every
-meta tag as written. Interpreting them is the job of the sources. The crawler's name is `SamoBot` (`RobotsGate.UserAgent`,
-`CrawlerIdentity.Name`): robots.txt groups, `<meta name="samobot">` and X-Robots-Tag scopes match it. Requests send the
-`User-Agent` `SamoBot/1.0 (+https://github.com/zabukovecitdev/web-crawler)` (`HttpFetcher.UserAgent`).
+meta tag as written. Interpreting them is the job of the sources. The crawler's name is `OstraCrawler` (`RobotsGate.UserAgent`,
+`CrawlerIdentity.Name`): robots.txt groups, `<meta name="ostracrawler">` and X-Robots-Tag scopes match it. Requests send the
+`User-Agent` `OstraCrawler/1.0 (+https://github.com/zabukovecitdev/ostra-crawler)` (`HttpFetcher.UserAgent`).
 
 **Links (`LinkSelector`, `RelLinkRule`, `NoFollowRule`).**
 - Links are queued one level deeper when the policy allows following and every `ILinkFollowRule` allows the link.

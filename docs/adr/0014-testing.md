@@ -6,7 +6,7 @@ Status: Accepted
 
 - Tests that need Docker (PostgreSQL, RustFS, Meilisearch) or real timing are `Category=Integration`. CI runs them in a step of
   their own.
-- Without Docker, the PostgreSQL integration tests can run against a local, empty database: set `SAMOBOT_TEST_POSTGRES` to
+- Without Docker, the PostgreSQL integration tests can run against a local, empty database: set `OSTRA_CRAWLER_TEST_POSTGRES` to
   its connection string. The fixture then runs the real migrations there instead of starting a container. Migration tests create and
   drop a scratch database of their own, so that role needs `CREATEDB`. Tests that also need
   RustFS or Meilisearch still need Docker.

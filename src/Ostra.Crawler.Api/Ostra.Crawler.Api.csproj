@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.AspNetCore" />
+    <PackageReference Include="Swashbuckle.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ostra.Crawler.Adapters\Ostra.Crawler.Adapters.csproj" />
+    <ProjectReference Include="..\Ostra.Crawler.Core\Ostra.Crawler.Core.csproj" />
+    <ProjectReference Include="..\Ostra.Crawler.Hosting\Ostra.Crawler.Hosting.csproj" />
+  </ItemGroup>
+
+</Project>
