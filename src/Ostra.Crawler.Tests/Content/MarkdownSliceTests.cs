@@ -227,13 +227,13 @@ public class MarkdownSliceTests
     }
 
     [Fact]
-    public void ALineIndentedFourSpacesIsCodeNotAFence()
+    public void AnIndentedFenceInsideAListItemIsTracked()
     {
-        var markdown = "```\n    ```\n\nstill code\n```\n\nAfter the block, long text.\n";
+        var markdown = "Intro.\n\n1. Step one:\n\n    ```\n    code\n\n    more code\n    ```\n\nAfter the list, long text.\n";
 
-        var slice = MarkdownSlice.Cut(markdown, 0, 36);
+        var slice = MarkdownSlice.Cut(markdown, 0, 50);
 
-        slice.Text.Should().Be("```\n    ```\n\nstill code\n```\n\n");
+        slice.Text.Should().Be("Intro.\n\n1. Step one:\n\n");
     }
 
     [Fact]
