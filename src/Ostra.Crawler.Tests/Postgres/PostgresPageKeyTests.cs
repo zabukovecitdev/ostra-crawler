@@ -199,4 +199,22 @@ public class PostgresPageKeyTests(PostgresFixture postgres) : IAsyncLifetime
         all.Select(page => (page.PageId, page.Copy.ObjectName)).Should().Equal((first, "new"), (second, "two"));
         after.Select(page => page.PageId).Should().Equal(second);
     }
+
+    [Fact]
+    public async Task StoredPagesSayWhetherTheLatestFetchIsParsed()
+    {
+        var jobId = await PostgresTestData.InsertJob(postgres.DataSource);
+        var parsedUrl = await PostgresTestData.InsertUrl(postgres.DataSource, jobId, "https://a.example/1");
+        var pendingUrl = await PostgresTestData.InsertUrl(postgres.DataSource, jobId, "https://a.example/2");
+        var fetch = await PostgresTestData.InsertFetch(postgres.DataSource, parsedUrl, "one");
+        await PostgresTestData.InsertFetch(postgres.DataSource, pendingUrl, "two");
+        await PostgresTestData.Scalar<int>(
+            postgres.DataSource,
+            """INSERT INTO "ParsedDocuments" ("UrlFetchId", "Title", "Policy") VALUES (@fetch, 't', '{}') RETURNING "Id" """,
+            new { fetch });
+
+        var pages = await new PostgresPageReader(postgres.DataSource).ListStoredPages(jobId, 0, 10, default);
+
+        pages.Select(page => (page.PageId, page.Parsed)).Should().Equal((parsedUrl, true), (pendingUrl, false));
+    }
 }

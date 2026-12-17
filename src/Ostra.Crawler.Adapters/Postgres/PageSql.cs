@@ -4,7 +4,8 @@ internal static class PageSql
 {
     public const string StoredPages = $"""
         SELECT u."Id" AS "PageId", f."ObjectName", COALESCE(f."FinalUrl", u."Url") AS "Url", d."Policy", f."ContentType",
-               f."BodyTruncated" AS "CutAtCrawl", f."FetchedAt"
+               f."BodyTruncated" AS "CutAtCrawl", f."FetchedAt",
+               d."Id" IS NOT NULL AS "Parsed"
         FROM "{TableNames.DiscoveredUrls}" u
         CROSS JOIN LATERAL (
             SELECT x."Id", x."ObjectName", x."FinalUrl", x."ContentType", x."BodyTruncated", x."FetchedAt"
