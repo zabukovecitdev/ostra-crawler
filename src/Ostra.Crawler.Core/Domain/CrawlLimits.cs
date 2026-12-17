@@ -9,6 +9,7 @@ public sealed class CrawlLimits
     public int DefaultFreshnessSeconds { get; set; } = 3600;
     public int MinFreshnessSeconds { get; set; } = 300;
     public int FailureFreshnessSeconds { get; set; } = 300;
+    public int StalePendingSeconds { get; set; } = 60;
 
     public int Cap(int? maxUrls) => Math.Min(maxUrls ?? MaxUrlsPerJob, MaxUrlsPerJob);
 
@@ -16,4 +17,6 @@ public sealed class CrawlLimits
         TimeSpan.FromSeconds(Math.Max(maxAgeSeconds ?? DefaultFreshnessSeconds, MinFreshnessSeconds));
 
     public TimeSpan FailureFreshness => TimeSpan.FromSeconds(FailureFreshnessSeconds);
+
+    public TimeSpan StalePending => TimeSpan.FromSeconds(StalePendingSeconds);
 }

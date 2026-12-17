@@ -18,14 +18,14 @@ public sealed record MarkdownSlice(string Text, int TotalChars, int? NextOffset)
     private static int? BlockBoundary(string markdown, int start, int limit)
     {
         int? best = null;
-        var inFence = false;
+        Fence? fence = null;
         var previousBlank = false;
-        for (var lineStart = start; lineStart <= limit;)
+        for (var lineStart = 0; lineStart <= limit;)
         {
             var next = NextLine(markdown, lineStart);
             var line = markdown.AsSpan(lineStart, next - lineStart).TrimEnd();
-            best = !inFence && lineStart > start && StartsBlock(line, previousBlank) ? lineStart : best;
-            inFence ^= IsFence(line);
+            best = fence is null && lineStart > start && StartsBlock(line, previousBlank) ? lineStart : best;
+            fence = Fence.After(fence, line);
             previousBlank = line.IsEmpty;
             lineStart = next;
         }
@@ -52,10 +52,39 @@ public sealed record MarkdownSlice(string Text, int TotalChars, int? NextOffset)
 
     private static bool StartsBlock(ReadOnlySpan<char> line, bool previousBlank) =>
         !line.IsEmpty && (previousBlank || line[0] == '#');
+}
 
-    private static bool IsFence(ReadOnlySpan<char> line)
+internal readonly record struct Fence(char Marker, int Length)
+{
+    private const int MinLength = 3;
+
+    public static Fence? After(Fence? open, ReadOnlySpan<char> line)
     {
         var trimmed = line.TrimStart();
-        return trimmed.StartsWith("```", StringComparison.Ordinal) || trimmed.StartsWith("~~~", StringComparison.Ordinal);
+        var run = Run(trimmed);
+        if (run < MinLength)
+        {
+            return open;
+        }
+
+        if (open is not { } current)
+        {
+            return new Fence(trimmed[0], run);
+        }
+
+        return Closes(current, trimmed, run) ? null : open;
+    }
+
+    private static bool Closes(Fence open, ReadOnlySpan<char> trimmed, int run) =>
+        trimmed[0] == open.Marker && run >= open.Length && trimmed[run..].IsWhiteSpace();
+
+    private static int Run(ReadOnlySpan<char> trimmed)
+    {
+        if (trimmed.IsEmpty || trimmed[0] is not ('`' or '~'))
+        {
+            return 0;
+        }
+
+        return trimmed.Length - trimmed.TrimStart(trimmed[0]).Length;
     }
 }

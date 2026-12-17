@@ -10,11 +10,8 @@ public class ReplaceConversationKeyWithPageKey : Migration
 
     public const string FreshnessIndex = "IX_CrawlJobs_PageKey_CompletedAt";
 
-    private const string ConversationIndex = "UX_CrawlJobs_IdempotencyKey_Active";
-
     public override void Up()
     {
-        Execute.Sql($"""DROP INDEX IF EXISTS "{ConversationIndex}" """);
         Alter.Table(TableNames.Database.CrawlJobs).AddColumn("PageKey").AsFixedLengthString(64).Nullable();
         Execute.Sql(
             $"""
@@ -33,10 +30,5 @@ public class ReplaceConversationKeyWithPageKey : Migration
         Execute.Sql($"""DROP INDEX IF EXISTS "{FreshnessIndex}" """);
         Execute.Sql($"""DROP INDEX IF EXISTS "{InFlightIndex}" """);
         Delete.Column("PageKey").FromTable(TableNames.Database.CrawlJobs);
-        Execute.Sql(
-            $"""
-            CREATE UNIQUE INDEX "{ConversationIndex}" ON "{TableNames.Database.CrawlJobs}" ("IdempotencyKey")
-            WHERE "IdempotencyKey" IS NOT NULL AND "Status" NOT IN ('Failed', 'Cancelled')
-            """);
     }
 }
