@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentResults;
 using Microsoft.AspNetCore.Mvc;
 using Ostra.Crawler.Core.Common;
@@ -22,10 +23,10 @@ public static class ResultExtensions
 
     private static readonly Rule Fallback = new(typeof(IError), StatusCodes.Status409Conflict, "Action not allowed.");
 
-    public static IActionResult ToActionResult<T>(this Result<T> result) =>
-        result.IsSuccess ? new OkObjectResult(result.Value) : result.ToProblem();
+    public static IResult ToHttpResult<T>(this Result<T> result) =>
+        result.IsSuccess ? TypedResults.Ok(result.Value) : ((ResultBase)result).ToHttpResult();
 
-    public static ObjectResult ToProblem(this ResultBase failure)
+    public static ProblemResult ToHttpResult(this ResultBase failure)
     {
         var rule = Rules.FirstOrDefault(candidate => failure.Errors.Any(error => candidate.ErrorType.IsInstanceOfType(error))) ?? Fallback;
         var detail = string.Join(" ", failure.Errors.Select(error => error.Message));
@@ -34,24 +35,20 @@ public static class ResultExtensions
         return new ProblemResult(problem, retryAfter);
     }
 
-    private sealed class ProblemResult : ObjectResult
+    public sealed class ProblemResult(ProblemDetails problem, int retryAfterSeconds) : IResult
     {
-        private readonly int _retryAfterSeconds;
+        public int StatusCode => problem.Status.GetValueOrDefault();
 
-        public ProblemResult(ProblemDetails problem, int retryAfterSeconds) : base(problem)
-        {
-            StatusCode = problem.Status;
-            _retryAfterSeconds = retryAfterSeconds;
-        }
+        public ProblemDetails Problem => problem;
 
-        public override Task ExecuteResultAsync(ActionContext context)
+        public Task ExecuteAsync(HttpContext httpContext)
         {
-            if (_retryAfterSeconds > 0)
+            if (retryAfterSeconds > 0)
             {
-                context.HttpContext.Response.Headers.RetryAfter = _retryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                httpContext.Response.Headers.RetryAfter = retryAfterSeconds.ToString(CultureInfo.InvariantCulture);
             }
 
-            return base.ExecuteResultAsync(context);
+            return TypedResults.Problem(problem).ExecuteAsync(httpContext);
         }
     }
 }

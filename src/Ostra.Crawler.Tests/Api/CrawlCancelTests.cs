@@ -1,0 +1,40 @@
+using FluentAssertions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Ostra.Crawler.Api.Contracts;
+using Microsoft.Extensions.Time.Testing;
+using Ostra.Crawler.Api.Crawls;
+using Ostra.Crawler.Core.Domain;
+using Ostra.Crawler.Core.Jobs;
+using Ostra.Crawler.Tests.Fakes;
+
+namespace Ostra.Crawler.Tests.Api;
+
+public class CrawlCancelTests
+{
+    private readonly FakeCrawlJobRepository _jobs = new();
+    private readonly CrawlJobService _service;
+
+    public CrawlCancelTests()
+    {
+        _service = new CrawlJobService(_jobs, new FakeUrlFrontier(), new FakeEventPublisher(), new FakeTimeProvider(TestData.Now), new CrawlLimits());
+    }
+
+    private Task<IResult> Cancel(Guid token) => CrawlHandlers.Cancel(token, _service, _jobs, CancellationToken.None);
+
+    [Fact]
+    public async Task CancellingARunningCrawlAnswersNoContent()
+    {
+        var job = TestJobs.From(new CrawlSettings(), CrawlJobStatus.Running);
+        _jobs.Add(job);
+
+        (await Cancel(job.Token)).Should().BeOfType<NoContent>();
+        _jobs.Saved.Should().ContainSingle().Which.Status.Should().Be(CrawlJobStatus.Cancelled);
+    }
+
+    [Fact]
+    public async Task CancellingAnUnknownCrawlIsNotFound()
+    {
+        (await Cancel(Guid.NewGuid())).Should().BeOfType<ResultExtensions.ProblemResult>().Which.StatusCode.Should().Be(404);
+    }
+}
