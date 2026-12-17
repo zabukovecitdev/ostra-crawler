@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Ostra.Crawler.Api.Authentication;
 using Ostra.Crawler.Api.Crawls;
+using Ostra.Crawler.Api.Hosting;
 using FluentResults;
 using Ostra.Crawler.Core.Content;
 using Ostra.Crawler.Core.Domain;
@@ -38,6 +39,7 @@ public sealed class CrawlEndpointsTests : IAsyncLifetime
         builder.Services.AddSingleton<IMarkdownPipeline>(new NoMarkdownPipeline());
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddOstraCrawlerAuth(builder.Configuration);
+        builder.Services.AddOstraCrawlerRateLimiting(builder.Configuration);
         builder.Services.AddSingleton<ICrawlJobRepository>(_jobs);
         builder.Services.AddSingleton<IUrlFrontier>(new FakeUrlFrontier());
         builder.Services.AddSingleton<ICrawlEventPublisher>(new FakeEventPublisher());
