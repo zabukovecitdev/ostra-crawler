@@ -22,8 +22,9 @@ pages are ready in 1 to 6 seconds, so the loop cost the agent several tool calls
   because `pg_notify` skips large envelopes and no event says "parsed". The worker's idle loops dominate the latency, not the poll.
 - Not ready in time, and crawls that found no page (404, robots, blocked address), are normal results. Only an invalid request,
   the active-crawl cap and the crawl-start limit are tool errors. The agent learns something true about the page either way.
-- The Markdown is returned as a slice (`maxChars`, default 20,000) cut at a paragraph or heading boundary, never inside a fenced code
-  block; `nextOffset` reads on. Repeat calls reuse the same crawl (ADR [0026](0026-deduplicate-by-page.md)), so reading a long page
+- The Markdown is returned as a slice (`maxChars`, default 20,000) cut after the last blank line before the limit (or else the last
+  line break); `nextOffset` reads on. Slices do not parse Markdown, so one can end inside a code block; they are contiguous, so no
+  text is lost. Repeat calls reuse the same crawl (ADR [0026](0026-deduplicate-by-page.md)), so reading a long page
   never fetches it again.
 - The maximum wait is 55 s because proxies and ingresses often close idle requests at 60 s.
 - MCP tool parameters are the tool's flat argument schema, so `FetchTools.cs` is exempt from the six-parameter rule (S107) in
