@@ -14,9 +14,13 @@ public class CrawlContentServiceTests
     private readonly FakePageReader _reader = new();
     private readonly Guid _token;
 
+    private readonly CrawlJob _finished = new() { Id = 6, Token = Guid.NewGuid(), SeedUrls = ["https://a.example/"], AllowedHosts = ["a.example"] };
+
     public CrawlContentServiceTests()
     {
-        var job = TestJobs.From(new CrawlSettings());
+        _finished.Complete(TestData.Now);
+        _jobs.Add(_finished);
+        var job = TestJobs.From(new CrawlSettings(), CrawlJobStatus.Running);
         _jobs.Add(job);
         _token = job.Token;
     }
@@ -94,6 +98,19 @@ public class CrawlContentServiceTests
         (first.Items.Count, first.NextCursor, first.HasMore).Should().Be((1, 1, true));
         first.Skipped.Should().ContainSingle().Which.PageId.Should().Be(2);
         second.Items.Select(item => item.PageId).Should().Equal(2, 3);
+    }
+
+    [Fact]
+    public async Task OnceTheCrawlIsOverAPageThatNeverParsedNoLongerBlocksTheRest()
+    {
+        AddPage(1, "<p>a</p>", parsed: false);
+        AddPage(2, "<p>b</p>");
+
+        var page = (await Service().Read(_finished.Token, 0, 10, default)).Value;
+
+        page.Items.Select(item => item.PageId).Should().Equal(2);
+        page.Skipped.Should().ContainSingle().Which.Reason.Should().Contain("not-parsed-yet");
+        (page.NextCursor, page.HasMore).Should().Be((2, false));
     }
 
     [Fact]

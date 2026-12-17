@@ -25,7 +25,7 @@ public sealed class CrawlContentService(
 
         var stored = await pages.ListStoredPages(job.Value.Id, afterPageId, limit + 1, ct);
         var window = stored.Take(limit).ToList();
-        var batch = window.TakeWhile(page => page.Parsed).ToList();
+        var batch = (IsInFlight(job.Value) ? window.TakeWhile(page => page.Parsed) : window).ToList();
         var (items, skipped) = await RenderAll(batch, ct);
         var waiting = window.Count > batch.Count ? window[batch.Count] : null;
         if (waiting is not null)
@@ -36,6 +36,9 @@ public sealed class CrawlContentService(
         var next = batch.Count > 0 ? batch[^1].PageId : afterPageId;
         return Result.Ok(new CrawlContentPage(items, skipped, next, waiting is not null || stored.Count > limit));
     }
+
+    private static bool IsInFlight(CrawlJob job) =>
+        job.Status is CrawlJobStatus.Pending or CrawlJobStatus.Running or CrawlJobStatus.Paused;
 
     private async Task<(List<CrawledMarkdown> Items, List<SkippedPage> Skipped)> RenderAll(IReadOnlyList<StoredPage> batch, CancellationToken ct)
     {
@@ -59,6 +62,11 @@ public sealed class CrawlContentService(
 
     private async Task<Result<CrawledMarkdown>> Render(StoredPage page, CancellationToken ct)
     {
+        if (!page.Parsed)
+        {
+            return Result.Fail<CrawledMarkdown>(new NotParsedYetError());
+        }
+
         if (!page.Copy.Policy.Archive)
         {
             return Result.Fail<CrawledMarkdown>(new ArchiveForbiddenError());
