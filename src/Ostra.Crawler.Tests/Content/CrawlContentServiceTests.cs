@@ -23,7 +23,7 @@ public class CrawlContentServiceTests
 
     private CrawlContentService Service() => new(_jobs, _reader, _store, _pipeline);
 
-    private void AddPage(int id, string html, PagePolicy? policy = null, string contentType = "text/html", bool parsed = true)
+    private void AddPage(int id, string html, PagePolicy? policy = null, string? contentType = "text/html", bool parsed = true)
     {
         _store.Put($"obj-{id}", html);
         _reader.Stored.Add(new StoredPage(id, new StoredCopy($"obj-{id}", new Uri($"https://a.example/{id}"), policy ?? PagePolicy.Default, contentType, false), TestData.Now, parsed));
@@ -38,6 +38,7 @@ public class CrawlContentServiceTests
 
         page.Items.Should().ContainSingle().Which.Markdown.Should().Be("# Cleaned\n");
         _pipeline.Calls.Single().Body.Should().Contain("<script");
+        _pipeline.Calls.Single().ContentType.Should().Be("text/html");
         (page.HasMore, page.NextCursor).Should().Be((false, 1));
     }
 
@@ -77,6 +78,57 @@ public class CrawlContentServiceTests
 
         (first.Items.Count, first.HasMore, first.NextCursor).Should().Be((2, true, 2));
         (second.Items.Count, second.HasMore).Should().Be((1, false));
+    }
+
+    [Fact]
+    public async Task ThereIsNoMoreWhenExactlyTheLimitIsLeft()
+    {
+        AddPage(1, "<p>a</p>");
+        AddPage(2, "<p>b</p>");
+
+        var page = (await Service().Read(_token, 0, 2, default)).Value;
+
+        (page.Items.Count, page.HasMore, page.NextCursor).Should().Be((2, false, 2));
+    }
+
+    [Fact]
+    public async Task AnEmptyPageKeepsTheCursorWhereItWas()
+    {
+        var page = (await Service().Read(_token, 7, 10, default)).Value;
+
+        (page.Items.Count, page.HasMore, page.NextCursor).Should().Be((0, false, 7));
+    }
+
+    [Fact]
+    public async Task AMissingContentTypeIsPassedOnAsEmpty()
+    {
+        AddPage(1, "<p>a</p>", contentType: null);
+
+        await Service().Read(_token, 0, 10, default);
+
+        _pipeline.Calls.Single().ContentType.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task APageTheConverterRejectsIsSkippedWithTheConvertersReason()
+    {
+        AddPage(1, "%PDF", contentType: "application/pdf");
+        var service = new CrawlContentService(_jobs, _reader, _store, new FakeMarkdownPipeline(FluentResults.Result.Fail<string>(new UnsupportedContentError("application/pdf"))));
+
+        var page = (await service.Read(_token, 0, 10, default)).Value;
+
+        page.Items.Should().BeEmpty();
+        page.Skipped.Should().ContainSingle().Which.Reason.Should().Be("No converter handles content of type 'application/pdf'.");
+    }
+
+    [Fact]
+    public async Task ANoarchivePageSaysWhyItIsSkipped()
+    {
+        AddPage(1, "<p>x</p>", new PagePolicy { Archive = false });
+
+        var page = (await Service().Read(_token, 0, 10, default)).Value;
+
+        page.Skipped.Single().Reason.Should().Be("The site asked crawlers not to show a stored copy of this page (noarchive).");
     }
 
     [Fact]
