@@ -88,7 +88,7 @@ public class CrawlJobTests(PostgresFixture postgres, InfrastructureFixture infra
     {
         var jobs = provider.GetRequiredService<ICrawlJobRepository>();
         var request = new NewCrawlJob("agent-a", [url], false, CrawlJob.PageMode, CrawlSettings.SinglePage);
-        var id = (await jobs.InsertKeyed(CrawlJob.Create(request, _time.GetUtcNow()).Value, PageKey.For(url, false), 5, default)).Value;
+        var id = (await jobs.InsertKeyed(CrawlJob.Create(request, _time.GetUtcNow()).Value, PageKey.For(url, false), new KeyedInsertRules(5, _time.GetUtcNow().AddMinutes(-1)), default)).Value;
         await using (var scope = provider.CreateAsyncScope())
         {
             (await scope.ServiceProvider.GetRequiredService<CrawlJobService>().Start(id, default)).IsSuccess.Should().BeTrue();
@@ -105,7 +105,8 @@ public class CrawlJobTests(PostgresFixture postgres, InfrastructureFixture infra
         var progress = (await new CrawlProgressReader(jobs, scope.ServiceProvider.GetRequiredService<IJobLinkReader>()).Read(job.Token, default)).Value;
         var limits = new CrawlLimits();
         var now = _time.GetUtcNow();
-        var reused = await jobs.FindReusable(PageKey.For(url, false), now - limits.FreshnessFor(null), now - limits.FailureFreshness, default);
+        var window = new ReuseWindow(now - limits.FreshnessFor(null), now - limits.FailureFreshness, now - limits.StalePending);
+        var reused = await jobs.FindReusable(PageKey.For(url, false), window, default);
         return (progress, reused.ValueOrDefault);
     }
 
