@@ -58,13 +58,11 @@ internal readonly record struct Fence(char Marker, int Length)
 {
     private const int MinLength = 3;
 
-    private const int MaxIndent = 3;
-
-    public static bool Opens(ReadOnlySpan<char> line) => Run(Unindent(line)) >= MinLength;
+    public static bool Opens(ReadOnlySpan<char> line) => Run(line.TrimStart()) >= MinLength;
 
     public static Fence? After(Fence? open, ReadOnlySpan<char> line)
     {
-        var trimmed = Unindent(line);
+        var trimmed = line.TrimStart();
         var run = Run(trimmed);
         if (run < MinLength)
         {
@@ -81,12 +79,6 @@ internal readonly record struct Fence(char Marker, int Length)
 
     private static bool Closes(Fence open, ReadOnlySpan<char> trimmed, int run) =>
         trimmed[0] == open.Marker && run >= open.Length && trimmed[run..].IsWhiteSpace();
-
-    private static ReadOnlySpan<char> Unindent(ReadOnlySpan<char> line)
-    {
-        var indent = line.Length - line.TrimStart(' ').Length;
-        return indent <= MaxIndent ? line[indent..] : ReadOnlySpan<char>.Empty;
-    }
 
     private static int Run(ReadOnlySpan<char> trimmed)
     {
