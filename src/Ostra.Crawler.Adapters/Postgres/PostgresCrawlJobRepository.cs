@@ -32,22 +32,35 @@ public sealed class PostgresCrawlJobRepository(NpgsqlDataSource dataSource) : IC
 
     private const string InFlight = "('Pending', 'Running', 'Paused')";
 
+    private const string LiveInFlight = """
+        (j."Status" IN ('Running', 'Paused') OR (j."Status" = 'Pending' AND j."CreatedAt" >= @PendingSince))
+        """;
+
+    private const string HasFreshPage = $"""
+        (j."Status" = 'Completed' AND EXISTS (
+            SELECT 1 FROM "{TableNames.DiscoveredUrls}" u
+            JOIN "{TableNames.UrlFetches}" f ON f."Id" = u."LastFetchId"
+            WHERE u."CrawlJobId" = j."Id" AND f."ObjectName" IS NOT NULL AND f."FetchedAt" >= @FreshSince))
+        """;
+
+    private const string IsRecentHardFailure = $"""
+        (j."Status" = 'Completed' AND j."CompletedAt" >= @FailureFreshSince
+         AND NOT EXISTS (
+             SELECT 1 FROM "{TableNames.DiscoveredUrls}" u
+             LEFT JOIN "{TableNames.UrlFetches}" f ON f."Id" = u."LastFetchId"
+             WHERE u."CrawlJobId" = j."Id" AND (f."ObjectName" IS NOT NULL OR u."FailReason" = 'max-failures')))
+        """;
+
     private const string FindReusableSql = $"""
         SELECT {Columns} FROM "{TableNames.CrawlJobs}" j
-        WHERE j."PageKey" = @Key
-          AND (j."Status" IN {InFlight}
-               OR (j."Status" = 'Completed' AND EXISTS (
-                       SELECT 1 FROM "{TableNames.DiscoveredUrls}" u
-                       JOIN "{TableNames.UrlFetches}" f ON f."Id" = u."LastFetchId"
-                       WHERE u."CrawlJobId" = j."Id" AND f."ObjectName" IS NOT NULL AND f."FetchedAt" >= @FreshSince))
-               OR (j."Status" = 'Completed' AND j."CompletedAt" >= @FailureFreshSince
-                   AND NOT EXISTS (
-                       SELECT 1 FROM "{TableNames.DiscoveredUrls}" u
-                       LEFT JOIN "{TableNames.UrlFetches}" f ON f."Id" = u."LastFetchId"
-                       WHERE u."CrawlJobId" = j."Id"
-                         AND (f."ObjectName" IS NOT NULL OR u."FailReason" = 'max-failures'))))
-        ORDER BY j."Status" IN {InFlight} DESC, j."CompletedAt" DESC NULLS LAST, j."Id" DESC
+        WHERE j."PageKey" = @Key AND ({LiveInFlight} OR {HasFreshPage} OR {IsRecentHardFailure})
+        ORDER BY {LiveInFlight} DESC, {HasFreshPage} DESC, j."CompletedAt" DESC NULLS LAST, j."Id" DESC
         LIMIT 1
+        """;
+
+    private const string CancelStalePendingSql = $"""
+        UPDATE "{TableNames.CrawlJobs}" SET "Status" = 'Cancelled', "UpdatedAt" = now(), "CompletedAt" = now()
+        WHERE "PageKey" = @Key AND "Status" = 'Pending' AND "CreatedAt" < @StalePendingBefore
         """;
 
     private const int ActiveCapRetryAfterSeconds = 60;
@@ -120,23 +133,25 @@ public sealed class PostgresCrawlJobRepository(NpgsqlDataSource dataSource) : IC
         return await connection.ExecuteScalarAsync<int>(new CommandDefinition(InsertSql, Parameters(job), cancellationToken: ct));
     }
 
-    public async Task<Result<CrawlJob>> FindReusable(PageKey key, DateTimeOffset freshSince, DateTimeOffset failureFreshSince, CancellationToken ct)
+    public async Task<Result<CrawlJob>> FindReusable(PageKey key, ReuseWindow window, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        var parameters = new { Key = key.Hash, FreshSince = freshSince, FailureFreshSince = failureFreshSince };
+        var parameters = new { Key = key.Hash, window.FreshSince, window.FailureFreshSince, window.PendingSince };
         var job = await connection.QuerySingleOrDefaultAsync<CrawlJob>(new CommandDefinition(FindReusableSql, parameters, cancellationToken: ct));
         return job is null ? Result.Fail<CrawlJob>(new NotFoundError("No reusable crawl of this page.")) : Result.Ok(job);
     }
 
-    public async Task<Result<int>> InsertKeyed(CrawlJob job, PageKey key, int maxActivePerOwner, CancellationToken ct)
+    public async Task<Result<int>> InsertKeyed(CrawlJob job, PageKey key, KeyedInsertRules rules, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
+        var stale = new { Key = key.Hash, rules.StalePendingBefore };
+        await connection.ExecuteAsync(new CommandDefinition(CancelStalePendingSql, stale, transaction, cancellationToken: ct));
         if (job.OwnerUserId is { } owner)
         {
             await connection.ExecuteAsync(new CommandDefinition(LockOwnerSql, new { Owner = owner }, transaction, cancellationToken: ct));
             var active = await connection.ExecuteScalarAsync<int>(new CommandDefinition(CountActiveSql, new { Owner = owner }, transaction, cancellationToken: ct));
-            if (active >= maxActivePerOwner)
+            if (active >= rules.MaxActivePerOwner)
             {
                 return Result.Fail<int>(new TooManyRequestsError($"This client already has {active} crawls queued or running.", ActiveCapRetryAfterSeconds));
             }

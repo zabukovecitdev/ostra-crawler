@@ -61,6 +61,7 @@ The limits of the server are in `Crawler`:
 | `DefaultFreshnessSeconds` | `3600` | How old a stored copy of a page may be and still be returned instead of fetching the page again, when the request sets no `maxAgeSeconds` |
 | `MinFreshnessSeconds` | `300` | The floor of `maxAgeSeconds`: a client cannot make Ostra fetch one page more often than this |
 | `FailureFreshnessSeconds` | `300` | How long a crawl that found no page (404, robots disallow, blocked address) is returned instead of trying again |
+| `StalePendingSeconds` | `60` | A crawl still `Pending` after this long never started (its request died between insert and start); it is not reused, and the next request for the page cancels it |
 
 The API reads the limits when it creates the job, so set them on the `api` service; `compose.yaml` passes
 `Crawler__MaxUrlsPerJob` to the `api` and the `worker`. The settings are stored on the job, so changing a limit affects new crawls only.

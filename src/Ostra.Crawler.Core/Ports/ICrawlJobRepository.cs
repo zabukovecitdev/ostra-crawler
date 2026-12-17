@@ -1,5 +1,6 @@
 using FluentResults;
 using Ostra.Crawler.Core.Domain;
+using Ostra.Crawler.Core.Jobs;
 
 namespace Ostra.Crawler.Core.Ports;
 
@@ -11,11 +12,11 @@ public interface ICrawlJobRepository
 
     Task<IReadOnlyList<CrawlJob>> ListRecent(int limit, CancellationToken ct);
 
-    Task<Result<CrawlJob>> FindReusable(PageKey key, DateTimeOffset freshSince, DateTimeOffset failureFreshSince, CancellationToken ct);
+    Task<Result<CrawlJob>> FindReusable(PageKey key, ReuseWindow window, CancellationToken ct);
 
     Task<int> Insert(CrawlJob job, CancellationToken ct);
 
-    Task<Result<int>> InsertKeyed(CrawlJob job, PageKey key, int maxActivePerOwner, CancellationToken ct);
+    Task<Result<int>> InsertKeyed(CrawlJob job, PageKey key, KeyedInsertRules rules, CancellationToken ct);
 
     Task Save(CrawlJob job, CancellationToken ct);
 

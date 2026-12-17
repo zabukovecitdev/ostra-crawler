@@ -15,11 +15,12 @@ public class PageReuseTests
 
     private readonly FakeCrawlJobRepository _jobs = new();
     private readonly FakeTimeProvider _clock = new(TestData.Now);
+    private readonly FakeEventPublisher _events = new();
     private readonly CrawlJobService _service;
 
     public PageReuseTests()
     {
-        _service = new CrawlJobService(_jobs, new FakeUrlFrontier(), new FakeEventPublisher(), _clock, new CrawlLimits());
+        _service = new CrawlJobService(_jobs, new FakeUrlFrontier(), _events, _clock, new CrawlLimits());
     }
 
     private Task<Result<StartedCrawl>> Start(string owner = "agent-a", int? maxAgeSeconds = null, bool renderJs = false, ICrawlStartGate? gate = null) =>
@@ -146,6 +147,45 @@ public class PageReuseTests
         var lost = (await Start()).Value;
 
         (lost.Job.Token, lost.Cached).Should().Be((winner.Token, true));
+    }
+
+    [Fact]
+    public async Task AFreshPageIsPreferredToANewerHardFailure()
+    {
+        var page = await Finished(_clock.GetUtcNow());
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var failed = new CrawlJob { Token = Guid.NewGuid(), SeedUrls = [Url], AllowedHosts = ["a.example"] };
+        failed.Complete(_clock.GetUtcNow());
+        _jobs.Keyed.Add(new KeyValuePair<string, CrawlJob>(PageKey.For(Url, false).Hash, failed));
+
+        var again = (await Start()).Value;
+
+        again.Job.Token.Should().Be(page.Token);
+    }
+
+    [Fact]
+    public async Task APendingCrawlThatNeverStartedIsNotAttachedToOnceItIsStale()
+    {
+        var abandoned = new CrawlJob { Token = Guid.NewGuid(), SeedUrls = [Url], AllowedHosts = ["a.example"], CreatedAt = _clock.GetUtcNow() };
+        _jobs.Keyed.Add(new KeyValuePair<string, CrawlJob>(PageKey.For(Url, false).Hash, abandoned));
+
+        var early = (await Start("agent-b")).Value;
+        _clock.Advance(TimeSpan.FromMinutes(2));
+        var late = (await Start("agent-c")).Value;
+
+        early.Job.Token.Should().Be(abandoned.Token);
+        (late.Job.Token == abandoned.Token, late.Cached).Should().Be((false, false));
+    }
+
+    [Fact]
+    public async Task ACrawlWhoseCreationEventFailsIsCancelledInsteadOfLeftPending()
+    {
+        _events.FailOn = CrawlEventTypes.JobCreated;
+
+        var act = () => Start();
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        _jobs.Keyed.Should().ContainSingle().Which.Value.Status.Should().Be(CrawlJobStatus.Cancelled);
     }
 
     [Fact]
