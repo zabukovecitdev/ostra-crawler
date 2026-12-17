@@ -46,13 +46,7 @@ public sealed class CrawlJobService(
             return Reuse(built.Value, existing.Value);
         }
 
-        var admitted = gate.TryAdmit(request.OwnerUserId);
-        if (admitted.IsFailed)
-        {
-            return admitted.ToResult<CrawlJob>();
-        }
-
-        var id = await jobs.InsertKeyed(built.Value, key, limits.MaxActiveCrawlsPerClient, ct);
+        var id = await AdmitAndInsert(built.Value, key, gate, ct);
         if (id.IsFailed)
         {
             var winner = await jobs.FindActiveByKey(key, ct);
@@ -62,6 +56,12 @@ public sealed class CrawlJobService(
         await events.Publish(id.Value, CrawlEventTypes.JobCreated, new { seedCount = built.Value.SeedUrls.Count }, ct);
         var started = await StartOrCancel(id.Value, ct);
         return started.IsFailed ? started.ToResult<CrawlJob>() : Result.Ok(await Saved(new Inserted(id.Value, built.Value), ct));
+    }
+
+    private async Task<Result<int>> AdmitAndInsert(CrawlJob job, CrawlKey key, ICrawlStartGate gate, CancellationToken ct)
+    {
+        var admitted = gate.TryAdmit(job.OwnerUserId);
+        return admitted.IsFailed ? admitted.ToResult<int>() : await jobs.InsertKeyed(job, key, limits.MaxActiveCrawlsPerClient, ct);
     }
 
     private static Result<CrawlJob> Reuse(CrawlJob requested, CrawlJob existing) =>
