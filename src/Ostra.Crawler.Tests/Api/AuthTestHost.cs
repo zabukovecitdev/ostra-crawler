@@ -3,7 +3,6 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -61,7 +60,11 @@ public sealed class AuthTestHost : IAsyncDisposable
         app.UseOstraCrawlerRateLimiting();
         app.UseOstraCrawlerAuthorization();
         app.MapGet(PingPath, () => Results.NoContent()).RequireAuthorization();
-        app.MapPost("/api/v1/test/crawl-start", () => Results.NoContent()).RequireAuthorization().RequireRateLimiting(RateLimitingExtensions.CrawlStartPolicy);
+        app.MapPost("/api/v1/test/crawl-start", (System.Security.Claims.ClaimsPrincipal user, CrawlStartLimiter limiter) =>
+        {
+            var admitted = limiter.TryAdmit(user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value);
+            return admitted.IsSuccess ? Results.NoContent() : admitted.ToHttpResult();
+        }).RequireAuthorization();
         await app.StartAsync();
         return new AuthTestHost(app, builder.Configuration);
     }

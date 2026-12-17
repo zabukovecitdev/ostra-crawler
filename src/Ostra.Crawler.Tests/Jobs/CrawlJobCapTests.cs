@@ -30,4 +30,25 @@ public class CrawlJobCapTests
         replay.Value.Token.Should().Be(first.Value.Token);
         other.IsSuccess.Should().BeTrue();
     }
+
+    [Fact]
+    public async Task ARefusedStartStillReturnsACrawlThatAConcurrentRequestJustStarted()
+    {
+        var key = CrawlKey.For(Guid.NewGuid(), "https://a.example/one");
+        var winner = CrawlJob.Create(TestJobs.Custom("agent-a", ["https://a.example/one"], 2, 100, false), TestData.Now).Value;
+        var gate = new RacingGate(() => _jobs.Keyed[key.Hash] = winner);
+
+        var result = await Service().CreateAndStart(TestJobs.Custom("agent-a", ["https://a.example/one"], 2, 100, false), key, gate, default);
+
+        result.Value.Token.Should().Be(winner.Token);
+    }
+
+    private sealed class RacingGate(Action race) : Ostra.Crawler.Core.Ports.ICrawlStartGate
+    {
+        public FluentResults.Result TryAdmit(string? owner)
+        {
+            race();
+            return FluentResults.Result.Fail(new TooManyRequestsError("Too many crawls started.", 5));
+        }
+    }
 }

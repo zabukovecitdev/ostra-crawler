@@ -11,8 +11,6 @@ namespace Ostra.Crawler.Api.Hosting;
 
 public static partial class RateLimitingExtensions
 {
-    public const string CrawlStartPolicy = "crawl-start";
-
     private const int MinimumBurst = 3;
 
     private const int FallbackRetryAfterSeconds = 60;
@@ -22,16 +20,13 @@ public static partial class RateLimitingExtensions
         var limits = RateLimitOptions.From(configuration.GetSection(RateLimitOptions.SectionName));
         limits.Validate();
         services.AddSingleton(limits);
+        services.AddSingleton<CrawlStartLimiter>();
 
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.OnRejected = WriteRejectionAsync;
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context => Partition(context, limits));
-            options.AddPolicy<string>(CrawlStartPolicy, context =>
-                RateLimitPartition.GetTokenBucketLimiter(
-                    $"crawl-start:{context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? ClientKey(context)}",
-                    _ => Bucket(limits.CrawlStartPermitsPerMinute)));
         });
         return services;
     }
@@ -69,7 +64,7 @@ public static partial class RateLimitingExtensions
     private static RateLimitPartition<string> Token(string key, int permitsPerMinute) =>
         RateLimitPartition.GetTokenBucketLimiter(key, _ => Bucket(permitsPerMinute));
 
-    private static TokenBucketRateLimiterOptions Bucket(int permitsPerMinute) => new()
+    internal static TokenBucketRateLimiterOptions Bucket(int permitsPerMinute) => new()
     {
         TokenLimit = Math.Max(MinimumBurst, permitsPerMinute / 5),
         TokensPerPeriod = 1,
