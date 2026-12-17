@@ -173,4 +173,46 @@ public class MarkdownSliceTests
 
         slice.Text.Should().Be("\nPara.\n\n");
     }
+
+    [Fact]
+    public void AShorterFenceInsideALongerOneDoesNotCloseIt()
+    {
+        var markdown = "````\ncode\n```\n\nstill code\n````\n\nAfter the block, a long paragraph.\n";
+
+        var slice = MarkdownSlice.Cut(markdown, 0, 40);
+
+        slice.Text.Should().Be("````\ncode\n```\n\nstill code\n````\n\n");
+    }
+
+    [Fact]
+    public void AFenceOfTheOtherMarkerDoesNotCloseTheBlock()
+    {
+        var markdown = "```\n~~~\n\nstill code\n```\n\nAfter the block, a long paragraph.\n";
+
+        var slice = MarkdownSlice.Cut(markdown, 0, 30);
+
+        slice.Text.Should().Be("```\n~~~\n\nstill code\n```\n\n");
+    }
+
+    [Fact]
+    public void AClosingFenceWithTextAfterItIsNotAClose()
+    {
+        var markdown = "```\ncode\n``` not a close\n\nstill code\n```\n\nAfter the block.\n";
+
+        var slice = MarkdownSlice.Cut(markdown, 0, 45);
+
+        slice.Text.Should().Be("```\ncode\n``` not a close\n\nstill code\n```\n\n");
+    }
+
+    [Fact]
+    public void ASliceThatStartsInsideACodeBlockKnowsItIsInside()
+    {
+        var markdown = "Intro.\n\n```\nline 1\nline 2\n\n# comment in code\nmore code\n```\n\nAfter the block.\n";
+        var offset = markdown.IndexOf("line 2", StringComparison.Ordinal);
+        var limit = markdown.IndexOf("more code", StringComparison.Ordinal) + 4;
+
+        var slice = MarkdownSlice.Cut(markdown, offset, limit - offset);
+
+        slice.Text.Should().Be("line 2\n\n# comment in code\n");
+    }
 }
