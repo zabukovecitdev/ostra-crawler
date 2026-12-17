@@ -107,6 +107,19 @@ behind a proxy would share one bucket. Never publish the API port to the interne
 
 Counters are in memory, so request limits are per API instance. The cap on running crawls per client (`Crawler:MaxActiveCrawlsPerClient`, 5) is kept in the database and holds across instances.
 
+## fetch_page
+
+The MCP tool `fetch_page` waits for a crawl inside one call. Its limits are in `Mcp:FetchPage`:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `DefaultWaitSeconds` | `30` | How long a call waits when it sets no `waitSeconds` |
+| `MaxWaitSeconds` | `55` | The longest wait a call may ask for. Keep it below the idle timeout of any proxy or ingress in front of the API |
+| `DefaultMaxChars` | `20000` | The Markdown slice returned when a call sets no `maxChars` (about 5,000 tokens) |
+
+A waiting call polls the database (after 250 ms, 500 ms, then every second). Shutdown ends every wait at once with a not-ready
+result, and the crawl carries on in the worker, so the API needs no grace period longer than usual.
+
 ## JavaScript rendering
 
 Pages that need JavaScript can be rendered with headless Chrome. It is off by default:
