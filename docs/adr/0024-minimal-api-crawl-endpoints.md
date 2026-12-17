@@ -11,7 +11,7 @@ mapping needed MVC types only to write a response.
 ## Decision
 
 - `CrawlEndpoints.MapCrawlEndpoints()` maps one group, `/api/v1/crawls`, with four routes: `POST`, `GET /{token}`,
-  `GET /{token}/content` and `DELETE /{token}`. The group requires authorization; `POST` also uses the crawl-start rate limit.
+  `GET /{token}/content` and `DELETE /{token}`. The group requires authorization; `POST` also uses the crawl-start rate limit (since [0026](0026-deduplicate-by-page.md), taken only when a new crawl is inserted, and shared with MCP).
 - The handlers are static methods in `CrawlHandlers`; routes and URLs are built in `CrawlRoutes`. No controllers and no MVC.
 - `ToHttpResult()` replaces `ToProblem` and `ToActionResult`: a `Result` becomes `TypedResults` (200, or a problem with the status of
   its error type, plus `Retry-After` for 429). One place still maps errors to status codes.

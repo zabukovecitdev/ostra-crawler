@@ -29,5 +29,7 @@ Each record names the code it is about, so `grep` for a symbol finds its reasons
 | [0022](0022-remove-sitemaps.md) | Remove the sitemap subsystem |
 | [0023](0023-remove-link-following.md) | Remove link following |
 | [0024](0024-minimal-api-crawl-endpoints.md) | The API is one minimal-API group |
+| [0025](0025-fetch-and-wait-tool.md) | fetch_page: one MCP call that fetches and waits |
+| [0026](0026-deduplicate-by-page.md) | Deduplicate crawls by page, not by a client-made key |
 
 New record: copy the shape of an existing one (Status, Context, Decision, Consequences) and add a row above.

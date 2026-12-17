@@ -74,5 +74,9 @@ for tool in fetch_page get_crawl_status get_crawl_content; do
     grep -q "$tool" <<< "$tools" && pass "MCP lists $tool" || fail "MCP does not list $tool: $tools"
 done
 grep -q start_crawl <<< "$tools" && fail "MCP still lists start_crawl: $tools" || pass "MCP no longer lists start_crawl"
+fetched=$(curl -sS --fail-with-body -H "X-Api-Key: $KEY" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+    -d "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"fetch_page\",\"arguments\":{\"url\":\"$URL\"}}}" "$API/mcp")
+markdown=$(sed -n 's/^data: //p' <<< "$fetched" | jq -r '.result.content[0].text' | jq -r '.markdown // empty')
+grep -qi "$QUERY" <<< "$markdown" && pass "fetch_page returns Markdown containing \"$QUERY\"" || fail "fetch_page Markdown lacks \"$QUERY\": $fetched"
 
 echo "All checks passed."

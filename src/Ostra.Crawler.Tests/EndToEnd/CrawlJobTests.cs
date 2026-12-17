@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Ostra.Crawler.Adapters;
+using Ostra.Crawler.Api.Crawls;
 using Ostra.Crawler.Core;
 using Ostra.Crawler.Core.Common;
 using Ostra.Crawler.Core.Crawling;
@@ -14,6 +15,7 @@ using Ostra.Crawler.Core.Parsing;
 using Ostra.Crawler.Core.Ports;
 using Ostra.Crawler.Tests.Fakes;
 using Ostra.Crawler.Tests.Postgres;
+using CrawlProgress = Ostra.Crawler.Api.Crawls.CrawlProgress;
 
 namespace Ostra.Crawler.Tests.EndToEnd;
 
@@ -80,6 +82,67 @@ public class CrawlJobTests(PostgresFixture postgres, InfrastructureFixture infra
         }
 
         throw new TimeoutException("The job did not complete within 60 seconds.");
+    }
+
+    private async Task<CrawlJob> CrawlPage(ServiceProvider provider, string url)
+    {
+        var jobs = provider.GetRequiredService<ICrawlJobRepository>();
+        var request = new NewCrawlJob("agent-a", [url], false, CrawlJob.PageMode, CrawlSettings.SinglePage);
+        var id = (await jobs.InsertKeyed(CrawlJob.Create(request, _time.GetUtcNow()).Value, PageKey.For(url, false), new KeyedInsertRules(5, _time.GetUtcNow().AddMinutes(-1)), default)).Value;
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            (await scope.ServiceProvider.GetRequiredService<CrawlJobService>().Start(id, default)).IsSuccess.Should().BeTrue();
+        }
+
+        await RunUntilCompleted(provider, id);
+        return (await jobs.Find(id, default)).Value;
+    }
+
+    private async Task<(CrawlProgress Progress, CrawlJob? Reused)> ReadAsAnotherClient(ServiceProvider provider, CrawlJob job, string url)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        var jobs = scope.ServiceProvider.GetRequiredService<ICrawlJobRepository>();
+        var progress = (await new CrawlProgressReader(jobs, scope.ServiceProvider.GetRequiredService<IJobLinkReader>()).Read(job.Token, default)).Value;
+        var limits = new CrawlLimits();
+        var now = _time.GetUtcNow();
+        var window = new ReuseWindow(now - limits.FreshnessFor(null), now - limits.FailureFreshness, now - limits.StalePending);
+        var reused = await jobs.FindReusable(PageKey.For(url, false), window, default);
+        return (progress, reused.ValueOrDefault);
+    }
+
+    [Fact]
+    public async Task AFetchedPageIsSettledReadableAndReusedByTheNextClientWithoutAnotherRequest()
+    {
+        await using var site = await StubSite.Start();
+        await using var provider = Build();
+        var url = $"{site.BaseUrl}/about";
+
+        var job = await CrawlPage(provider, url);
+        var (progress, reused) = await ReadAsAnotherClient(provider, job, url);
+        await using var scope = provider.CreateAsyncScope();
+        var content = (await scope.ServiceProvider.GetRequiredService<Ostra.Crawler.Core.Content.CrawlContentService>().Read(job.Token, 0, 1, default)).Value;
+
+        CrawlReadiness.IsSettled(progress.Status, progress.PageLink).Should().BeTrue();
+        CrawlStatusService.HasStoredPage(progress.PageLink).Should().BeTrue();
+        content.Items.Should().ContainSingle().Which.Markdown.Should().Contain("About us.");
+        reused!.Id.Should().Be(job.Id);
+        site.Requested.Count(path => path == "/about").Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ARobotsDisallowedPageIsAFailedResultThatIsReusedForAWhileAndNeverRequested()
+    {
+        await using var site = await StubSite.Start();
+        await using var provider = Build();
+        var url = $"{site.BaseUrl}/private/secret";
+
+        var job = await CrawlPage(provider, url);
+        var (progress, reused) = await ReadAsAnotherClient(provider, job, url);
+
+        (progress.Status.Word, progress.Status.Done).Should().Be((CrawlStatusService.Failed, true));
+        progress.Status.Error.Should().Contain("robots.txt");
+        reused!.Id.Should().Be(job.Id);
+        site.Requested.Should().NotContain("/private/secret");
     }
 
     private Task<IReadOnlyList<T>> Rows<T>(string sql, object? parameters = null) =>

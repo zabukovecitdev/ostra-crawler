@@ -58,7 +58,7 @@ internal readonly record struct Fence(char Marker, int Length)
 {
     private const int MinLength = 3;
 
-    public static bool Opens(ReadOnlySpan<char> line) => Run(line.TrimStart()) >= MinLength;
+    public static bool Opens(ReadOnlySpan<char> line) => IsOpener(line.TrimStart(), Run(line.TrimStart()));
 
     public static Fence? After(Fence? open, ReadOnlySpan<char> line)
     {
@@ -71,11 +71,14 @@ internal readonly record struct Fence(char Marker, int Length)
 
         if (open is not { } current)
         {
-            return new Fence(trimmed[0], run);
+            return IsOpener(trimmed, run) ? new Fence(trimmed[0], run) : null;
         }
 
         return Closes(current, trimmed, run) ? null : open;
     }
+
+    private static bool IsOpener(ReadOnlySpan<char> trimmed, int run) =>
+        run >= MinLength && (trimmed[0] == '~' || !trimmed[run..].Contains('`'));
 
     private static bool Closes(Fence open, ReadOnlySpan<char> trimmed, int run) =>
         trimmed[0] == open.Marker && run >= open.Length && trimmed[run..].IsWhiteSpace();

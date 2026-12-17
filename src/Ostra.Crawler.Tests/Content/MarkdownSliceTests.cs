@@ -245,4 +245,24 @@ public class MarkdownSliceTests
 
         slice.Text.Should().Be("Intro.\n\n");
     }
+
+    [Fact]
+    public void ABacktickLineWithABacktickInItsInfoStringIsNotAFence()
+    {
+        var markdown = "``` not `a` fence\n\nText.\n\n```\ncode\n\nmore code\n```\n\nAfter the block, long text.\n";
+
+        var slice = MarkdownSlice.Cut(markdown, 0, 45);
+
+        slice.Text.Should().Be("``` not `a` fence\n\nText.\n\n");
+    }
+
+    [Fact]
+    public void ATildeFenceMayHaveBackticksInItsInfoString()
+    {
+        var markdown = "Intro.\n\n~~~ a`b\ncode\n\nmore code\n~~~\n\nAfter the block, long text.\n";
+
+        var slice = MarkdownSlice.Cut(markdown, 0, 35);
+
+        slice.Text.Should().Be("Intro.\n\n");
+    }
 }
