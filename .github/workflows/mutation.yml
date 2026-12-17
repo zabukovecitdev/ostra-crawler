@@ -1,6 +1,6 @@
 name: Mutation tests
 
-# Runs Stryker.NET on SamoBot.Core. Weekly for the full report; on pull requests
+# Runs Stryker.NET on Ostra.Crawler.Core. Weekly for the full report; on pull requests
 # only the files changed against the base branch are mutated.
 on:
   schedule:
@@ -8,8 +8,8 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - 'src/SamoBot.Core/**'
-      - 'src/SamoBot.Tests/**'
+      - 'src/Ostra.Crawler.Core/**'
+      - 'src/Ostra.Crawler.Tests/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 60
     defaults:
       run:
-        working-directory: src/SamoBot.Tests
+        working-directory: src/Ostra.Crawler.Tests
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -44,4 +44,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: stryker-report
-          path: src/SamoBot.Tests/StrykerOutput/**/reports/
+          path: src/Ostra.Crawler.Tests/StrykerOutput/**/reports/

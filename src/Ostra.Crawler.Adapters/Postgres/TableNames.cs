@@ -1,0 +1,12 @@
+namespace Ostra.Crawler.Adapters.Postgres;
+
+internal static class TableNames
+{
+    public const string DiscoveredUrls = "DiscoveredUrls";
+    public const string UrlFetches = "UrlFetches";
+    public const string ParsedDocuments = "ParsedDocuments";
+    public const string RobotsTxt = "RobotsTxt";
+    public const string CrawlJobs = "CrawlJobs";
+    public const string CrawlJobEvents = "CrawlJobEvents";
+    public const string Hosts = "Hosts";
+}

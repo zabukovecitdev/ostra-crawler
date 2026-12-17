@@ -1,6 +1,6 @@
 # Operations
 
-How to run, configure and secure SamoBot. The design behind it is in [architecture.md](architecture.md), and the reasons are
+How to run, configure and secure Ostra.Crawler. The design behind it is in [architecture.md](architecture.md), and the reasons are
 in the [ADRs](adr/README.md).
 
 ## Run with Docker Compose
@@ -17,7 +17,7 @@ worker and the API (port 5080).
 | Service (`compose.yaml`) | Published on | Notes |
 |---|---|---|
 | `api` | `127.0.0.1:5080` | REST under `/api/v1` and MCP at `/mcp` |
-| `postgres` | `127.0.0.1:5432` | PostgreSQL 16, database, user and default password `samobot` |
+| `postgres` | `127.0.0.1:5432` | PostgreSQL 16, database, user and default password `ostra_crawler` |
 | `rustfs` | `127.0.0.1:9000`, `127.0.0.1:9001` | S3 API and console |
 | `meilisearch` | `127.0.0.1:7700` | Meilisearch v1.11 |
 | `migrations` | | Runs once; the worker and the API start after it succeeds |
@@ -30,7 +30,7 @@ A service that goes over its limit is killed and restarted by `restart: unless-s
 
 Scripts and agents send the key in the header `X-Api-Key`. Start a crawl with `POST /api/v1/crawls`, poll
 `GET /api/v1/crawls/{token}` and read the cleaned Markdown from `GET /api/v1/crawls/{token}/content`; the same three operations
-are MCP tools at `/mcp` (see [the API contract](api-contract.md)). The [search MCP server](../src/SamoBot.Mcp/README.md) does not call
+are MCP tools at `/mcp` (see [the API contract](api-contract.md)). The [search MCP server](../src/Ostra.Crawler.Mcp/README.md) does not call
 the API: it reads Meilisearch directly and needs no API key.
 
 ## Environment variables
@@ -40,7 +40,7 @@ Compose reads `.env` next to `compose.yaml` (copy `.env.example`).
 | Variable | Default | Sets |
 |---|---|---|
 | `DASHBOARD_API_KEY` | none, required | `DashboardApi:Key` of the API (see [API key](#api-key)) |
-| `POSTGRES_PASSWORD` | `samobot` | The PostgreSQL password and the connection strings. Avoid `;`, `=` and spaces in it. |
+| `POSTGRES_PASSWORD` | `ostra_crawler` | The PostgreSQL password and the connection strings. Avoid `;`, `=` and spaces in it. |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `minioadmin` | RustFS credentials and `MinIO:AccessKey`, `MinIO:SecretKey` |
 | `MEILI_MASTER_KEY` | `masterKey` | Meilisearch master key and `Meilisearch:ApiKey` |
 | `CHROME_RENDERING_ENABLED` | `false` | `ChromeRendering:Enabled` of the worker |
@@ -139,9 +139,9 @@ Swagger is served only in Development (`dotnet run`).
 ## Tests
 
 ```bash
-dotnet build SamoBot.sln -warnaserror
-dotnet test src/SamoBot.Tests --filter "Category!=Integration"
-dotnet test src/SamoBot.Tests --filter "Category=Integration"   # needs Docker
+dotnet build Ostra.Crawler.sln -warnaserror
+dotnet test src/Ostra.Crawler.Tests --filter "Category!=Integration"
+dotnet test src/Ostra.Crawler.Tests --filter "Category=Integration"   # needs Docker
 ```
 
 `scripts/smoke-test.sh` checks a running stack end to end: the API probes, the API key, a crawl of one public page

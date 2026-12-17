@@ -29,7 +29,7 @@ only what the names and types already say.
   `/** @type {import('tailwindcss').Config} */` annotation in `tailwind.config.js`.
 - The build enforces this with a ratchet. A file may not gain comments, and when a file loses comments its baseline must
   shrink in the same change:
-  - C#: analyzer `SB0001` (`src/SamoBot.Analyzers`). The baseline is `comments-baseline.txt`.
+  - C#: analyzer `SB0001` (`src/Ostra.Crawler.Analyzers`). The baseline is `comments-baseline.txt`.
   - TypeScript: ESLint rule `local/no-comments` (`src/frontend/eslint.config.js`). The baseline is ESLint's
     `src/frontend/eslint-suppressions.json`.
 - The `/delete-comment` skill (`.claude/skills/delete-comment`) repeats the audit.

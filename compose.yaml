@@ -1,4 +1,4 @@
-# SamoBot: PostgreSQL is the only queue. Run with:
+# ostra-crawler: PostgreSQL is the only queue. Run with:
 #   cp .env.example .env   (then set DASHBOARD_API_KEY: openssl rand -hex 32)
 #   docker compose up --build
 #
@@ -16,11 +16,11 @@ services:
     ports:
       - "127.0.0.1:5432:5432"
     environment:
-      POSTGRES_DB: samobot
-      POSTGRES_USER: samobot
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-samobot}
+      POSTGRES_DB: ostra_crawler
+      POSTGRES_USER: ostra_crawler
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ostra_crawler}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U samobot"]
+      test: ["CMD-SHELL", "pg_isready -U ostra_crawler"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -75,7 +75,7 @@ services:
       - meilisearch_data:/meili_data
 
   migrations:
-    image: samobot-migrations
+    image: ostra-crawler-migrations
     deploy:
       resources:
         reservations:
@@ -84,9 +84,9 @@ services:
           memory: 256M
     build:
       context: .
-      dockerfile: src/SamoBot.Migrations/Dockerfile
+      dockerfile: src/Ostra.Crawler.Migrations/Dockerfile
     environment:
-      Database__ConnectionString: Host=postgres;Port=5432;Database=samobot;Username=samobot;Password=${POSTGRES_PASSWORD:-samobot}
+      Database__ConnectionString: Host=postgres;Port=5432;Database=ostra_crawler;Username=ostra_crawler;Password=${POSTGRES_PASSWORD:-ostra_crawler}
     depends_on:
       postgres:
         condition: service_healthy
@@ -117,7 +117,7 @@ services:
     restart: unless-stopped
 
   worker:
-    image: samobot-worker
+    image: ostra-crawler-worker
     deploy:
       resources:
         reservations:
@@ -126,12 +126,12 @@ services:
           memory: 1G
     build:
       context: .
-      dockerfile: src/SamoBot.Worker/Dockerfile
+      dockerfile: src/Ostra.Crawler.Worker/Dockerfile
     networks:
       - default
       - browser
     environment:
-      Database__ConnectionString: Host=postgres;Port=5432;Database=samobot;Username=samobot;Password=${POSTGRES_PASSWORD:-samobot}
+      Database__ConnectionString: Host=postgres;Port=5432;Database=ostra_crawler;Username=ostra_crawler;Password=${POSTGRES_PASSWORD:-ostra_crawler}
       MinIO__Endpoint: rustfs
       MinIO__AccessKey: ${S3_ACCESS_KEY:-minioadmin}
       MinIO__SecretKey: ${S3_SECRET_KEY:-minioadmin}
@@ -161,7 +161,7 @@ services:
     restart: unless-stopped
 
   api:
-    image: samobot-api
+    image: ostra-crawler-api
     deploy:
       resources:
         reservations:
@@ -170,11 +170,11 @@ services:
           memory: 512M
     build:
       context: .
-      dockerfile: src/SamoBot.Api/Dockerfile
+      dockerfile: src/Ostra.Crawler.Api/Dockerfile
     ports:
       - "127.0.0.1:5080:8080"
     environment:
-      Database__ConnectionString: Host=postgres;Port=5432;Database=samobot;Username=samobot;Password=${POSTGRES_PASSWORD:-samobot}
+      Database__ConnectionString: Host=postgres;Port=5432;Database=ostra_crawler;Username=ostra_crawler;Password=${POSTGRES_PASSWORD:-ostra_crawler}
       MinIO__Endpoint: rustfs
       MinIO__AccessKey: ${S3_ACCESS_KEY:-minioadmin}
       MinIO__SecretKey: ${S3_SECRET_KEY:-minioadmin}

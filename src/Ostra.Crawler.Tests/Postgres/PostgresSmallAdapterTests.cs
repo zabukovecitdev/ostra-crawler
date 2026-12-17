@@ -1,0 +1,90 @@
+using FluentAssertions;
+using Ostra.Crawler.Adapters.Postgres;
+using Ostra.Crawler.Core.Domain;
+using Ostra.Crawler.Tests.Fakes;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Ostra.Crawler.Tests.Postgres;
+
+[Collection(PostgresDatabaseDefinition.Name)]
+[Trait("Category", "Integration")]
+public class PostgresSmallAdapterTests(PostgresFixture postgres) : IAsyncLifetime
+{
+    private static readonly TimeSpan Lease = TimeSpan.FromMinutes(5);
+
+    private readonly FakeTimeProvider _time = new(TestData.Now);
+
+    public Task InitializeAsync() => postgres.Reset();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    private async Task<int> ParsedDocument(string title)
+    {
+        var job = await PostgresTestData.InsertJob(postgres.DataSource);
+        var url = await PostgresTestData.InsertUrl(postgres.DataSource, job, $"https://a.example/{title}");
+        var fetch = await PostgresTestData.InsertFetch(postgres.DataSource, url, parsed: true);
+        return await PostgresTestData.Scalar<int>(
+            postgres.DataSource,
+            """INSERT INTO "ParsedDocuments" ("UrlFetchId", "Title", "Policy") VALUES (@fetch, @title, '{}') RETURNING "Id" """,
+            new { fetch, title });
+    }
+
+    [Fact]
+    public async Task IndexBacklogClaimsOnlyPagesThatAreNotIndexedAndMarksThemIndexed()
+    {
+        var first = await ParsedDocument("one");
+        var second = await ParsedDocument("two");
+        var queue = new PostgresIndexBacklog(postgres.DataSource, _time);
+
+        var claimed = await queue.Claim(10, Lease, default);
+        await queue.MarkIndexed([first], default);
+        var whileLeased = await queue.Claim(10, Lease, default);
+        _time.Advance(Lease + TimeSpan.FromSeconds(1));
+        var afterLease = await queue.Claim(10, Lease, default);
+
+        claimed.Select(p => p.PageId).Should().Equal(first, second);
+        claimed[0].Title.Should().Be("one");
+        claimed[0].Description.Should().BeEmpty();
+        claimed[0].Host.Should().Be("a.example");
+        claimed[0].Url.Should().Be("https://a.example/one");
+        claimed[0].DiscoveredUrlId.Should().BePositive();
+        claimed[0].FetchedAt.Should().NotBeNull();
+        whileLeased.Should().BeEmpty();
+        afterLease.Select(p => p.PageId).Should().Equal(second);
+    }
+
+    [Fact]
+    public async Task WorkersClaimingTheIndexBacklogAtTheSameTimeNeverGetTheSamePage()
+    {
+        var pages = new List<int>();
+        for (var i = 0; i < 12; i++)
+        {
+            pages.Add(await ParsedDocument($"page-{i}"));
+        }
+
+        var queue = new PostgresIndexBacklog(postgres.DataSource, _time);
+
+        var batches = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => queue.Claim(5, Lease, default)));
+
+        var claimed = batches.SelectMany(batch => batch.Select(p => p.PageId)).ToList();
+        claimed.Should().OnlyHaveUniqueItems().And.BeEquivalentTo(pages);
+    }
+
+    [Fact]
+    public async Task RobotsStoreSavesReplacesAndReadsRulesAndSetsTheHostDelay()
+    {
+        var job = await PostgresTestData.InsertJob(postgres.DataSource);
+        await PostgresTestData.InsertUrl(postgres.DataSource, job, "https://a.example/");
+        var store = new PostgresRobotsStore(postgres.DataSource);
+
+        await store.Save(new RobotsRules("a.example", "User-agent: *\nDisallow: /x\n", TestData.Now, TestData.Now.AddDays(1)), default);
+        await store.Save(new RobotsRules("a.example", "User-agent: *\nCrawl-delay: 3\n", TestData.Now, TestData.Now.AddDays(2)), default);
+
+        var rules = (await store.Find("a.example", default)).Value;
+        rules.CrawlDelay.Should().Be(TimeSpan.FromSeconds(3));
+        rules.ExpiresAt.Should().Be(TestData.Now.AddDays(2));
+        (await store.Find("missing.example", default)).IsFailed.Should().BeTrue();
+        var delay = await PostgresTestData.Scalar<int>(postgres.DataSource, """SELECT "CrawlDelayMs" FROM "Hosts" WHERE "Host" = 'a.example'""");
+        delay.Should().Be(3000);
+    }
+}
