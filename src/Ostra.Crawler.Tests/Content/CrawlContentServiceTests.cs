@@ -114,6 +114,20 @@ public class CrawlContentServiceTests
     }
 
     [Fact]
+    public async Task ACancelledCrawlStillHoldsTheCursorBecauseItsLastPageMayYetBeParsed()
+    {
+        var cancelled = new CrawlJob { Id = 7, Token = Guid.NewGuid(), SeedUrls = ["https://a.example/"], AllowedHosts = ["a.example"] };
+        cancelled.Cancel(TestData.Now);
+        _jobs.Add(cancelled);
+        AddPage(1, "<p>a</p>", parsed: false);
+        AddPage(2, "<p>b</p>");
+
+        var page = (await Service().Read(cancelled.Token, 0, 10, default)).Value;
+
+        (page.Items.Count, page.NextCursor, page.HasMore).Should().Be((0, 0, true));
+    }
+
+    [Fact]
     public async Task ThereIsNoMoreWhenExactlyTheLimitIsLeft()
     {
         AddPage(1, "<p>a</p>");
