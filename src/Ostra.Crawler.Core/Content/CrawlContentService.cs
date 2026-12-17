@@ -46,6 +46,11 @@ public sealed class CrawlContentService(
 
     private async Task<Result<CrawledMarkdown>> Render(StoredPage page, CancellationToken ct)
     {
+        if (!page.Parsed)
+        {
+            return Result.Fail<CrawledMarkdown>(new NotParsedYetError());
+        }
+
         if (!page.Copy.Policy.Archive)
         {
             return Result.Fail<CrawledMarkdown>(new ArchiveForbiddenError());

@@ -23,10 +23,10 @@ public class CrawlContentServiceTests
 
     private CrawlContentService Service() => new(_jobs, _reader, _store, _pipeline);
 
-    private void AddPage(int id, string html, PagePolicy? policy = null, string contentType = "text/html")
+    private void AddPage(int id, string html, PagePolicy? policy = null, string contentType = "text/html", bool parsed = true)
     {
         _store.Put($"obj-{id}", html);
-        _reader.Stored.Add(new StoredPage(id, new StoredCopy($"obj-{id}", new Uri($"https://a.example/{id}"), policy ?? PagePolicy.Default, contentType, false), TestData.Now));
+        _reader.Stored.Add(new StoredPage(id, new StoredCopy($"obj-{id}", new Uri($"https://a.example/{id}"), policy ?? PagePolicy.Default, contentType, false), TestData.Now, parsed));
     }
 
     [Fact]
@@ -50,6 +50,18 @@ public class CrawlContentServiceTests
 
         page.Items.Should().BeEmpty();
         page.Skipped.Should().ContainSingle().Which.PageId.Should().Be(1);
+        _pipeline.Calls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task APageThatIsNotParsedYetIsSkippedBecauseItsPolicyIsUnknown()
+    {
+        AddPage(1, "<p>secret</p>", parsed: false);
+
+        var page = (await Service().Read(_token, 0, 10, default)).Value;
+
+        page.Items.Should().BeEmpty();
+        page.Skipped.Should().ContainSingle().Which.Reason.Should().Contain("not-parsed-yet");
         _pipeline.Calls.Should().BeEmpty();
     }
 
