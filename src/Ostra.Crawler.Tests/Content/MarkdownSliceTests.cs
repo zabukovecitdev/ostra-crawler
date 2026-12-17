@@ -87,4 +87,90 @@ public class MarkdownSliceTests
 
         (slice.Text, slice.TotalChars, slice.NextOffset).Should().Be((string.Empty, 3, null));
     }
+
+    [Fact]
+    public void ADocumentOfExactlyMaxCharsIsReturnedWhole()
+    {
+        var slice = MarkdownSlice.Cut("abcde", 0, 5);
+
+        (slice.Text, slice.NextOffset).Should().Be(("abcde", null));
+    }
+
+    [Fact]
+    public void ABlockBoundaryIsPreferredToALaterLineBreak()
+    {
+        var markdown = "Para one.\n\nline a\nline b\nline c that is long enough\n";
+
+        var slice = MarkdownSlice.Cut(markdown, 0, 30);
+
+        slice.Text.Should().Be("Para one.\n\n");
+    }
+
+    [Fact]
+    public void AParagraphAfterAClosedCodeBlockIsABoundaryAgain()
+    {
+        var markdown = "```\ncode\n```\n\nAfter fence.\nmore\nmore text that runs past the limit\n";
+
+        var slice = MarkdownSlice.Cut(markdown, 0, 30);
+
+        slice.Text.Should().Be("```\ncode\n```\n\n");
+    }
+
+    [Fact]
+    public void ABlockStartingExactlyAtTheLimitIsUsed()
+    {
+        var slice = MarkdownSlice.Cut("One.\n\nTwo.\n\nThree is longer text", 0, 12);
+
+        slice.Text.Should().Be("One.\n\nTwo.\n\n");
+    }
+
+    [Fact]
+    public void ASliceThatStartsAtAHeadingIsNeverEmpty()
+    {
+        var markdown = "Intro.\n\n# Heading followed by one very long line of text\n";
+
+        var slice = MarkdownSlice.Cut(markdown, 8, 10);
+
+        (slice.Text, slice.NextOffset).Should().Be(("# Heading ", 18));
+    }
+
+    [Fact]
+    public void WithoutBlocksItCutsAfterTheLastLineBreakInTheWindow()
+    {
+        var slice = MarkdownSlice.Cut("line one\nline two\nline three is long", 0, 20);
+
+        (slice.Text, slice.NextOffset).Should().Be(("line one\nline two\n", 18));
+    }
+
+    [Fact]
+    public void ALineBreakJustPastTheLimitIsNotIncluded()
+    {
+        var slice = MarkdownSlice.Cut("aaaaa\nbbbb", 0, 5);
+
+        slice.Text.Should().Be("aaaaa");
+    }
+
+    [Fact]
+    public void ALineBreakBeforeTheOffsetIsNotUsed()
+    {
+        var slice = MarkdownSlice.Cut("ab\ncdefghijklmnop", 4, 5);
+
+        (slice.Text, slice.NextOffset).Should().Be(("defgh", 9));
+    }
+
+    [Fact]
+    public void ACharacterOutsideTheBasicPlaneIsNotSplit()
+    {
+        var slice = MarkdownSlice.Cut("aaaa\U0001F600bbbb", 0, 5);
+
+        (slice.Text, slice.NextOffset).Should().Be(("aaaa", 4));
+    }
+
+    [Fact]
+    public void ALeadingBlankLineDoesNotHideTheBlocksAfterIt()
+    {
+        var slice = MarkdownSlice.Cut("\nPara.\n\nMore text\nline two\nline three long", 0, 25);
+
+        slice.Text.Should().Be("\nPara.\n\n");
+    }
 }

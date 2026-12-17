@@ -20,7 +20,7 @@ public sealed record MarkdownSlice(string Text, int TotalChars, int? NextOffset)
         int? best = null;
         var inFence = false;
         var previousBlank = false;
-        for (var lineStart = start; lineStart <= limit && lineStart < markdown.Length;)
+        for (var lineStart = start; lineStart <= limit;)
         {
             var next = NextLine(markdown, lineStart);
             var line = markdown.AsSpan(lineStart, next - lineStart).TrimEnd();
