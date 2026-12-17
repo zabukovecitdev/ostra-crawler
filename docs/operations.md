@@ -57,6 +57,11 @@ The limits of the server are in `Crawler`:
 | Setting | Default | Meaning |
 |---|---|---|
 | `MaxUrlsPerJob` | `50000` | The ceiling of the URL limit of every crawl . A crawl without a limit gets it. Environment variable `Crawler__MaxUrlsPerJob`, `CRAWLER_MAX_URLS_PER_JOB` in `.env` |
+| `MaxActiveCrawlsPerClient` | `5` | Crawls one client may have queued or running at once |
+| `DefaultFreshnessSeconds` | `3600` | How old a stored copy of a page may be and still be returned instead of fetching the page again, when the request sets no `maxAgeSeconds` |
+| `MinFreshnessSeconds` | `300` | The floor of `maxAgeSeconds`: a client cannot make Ostra fetch one page more often than this |
+| `FailureFreshnessSeconds` | `300` | How long a crawl that found no page (404, robots disallow, blocked address) is returned instead of trying again |
+| `StalePendingSeconds` | `60` | A crawl still `Pending` after this long never started (its request died between insert and start); it is not reused, and the next request for the page cancels it |
 
 The API reads the limits when it creates the job, so set them on the `api` service; `compose.yaml` passes
 `Crawler__MaxUrlsPerJob` to the `api` and the `worker`. The settings are stored on the job, so changing a limit affects new crawls only.
@@ -101,6 +106,19 @@ The API reads the client address and scheme from `X-Forwarded-For` and `X-Forwar
 behind a proxy would share one bucket. Never publish the API port to the internet directly, since a direct client could forge these headers.
 
 Counters are in memory, so request limits are per API instance. The cap on running crawls per client (`Crawler:MaxActiveCrawlsPerClient`, 5) is kept in the database and holds across instances.
+
+## fetch_page
+
+The MCP tool `fetch_page` waits for a crawl inside one call. Its limits are in `Mcp:FetchPage`:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `DefaultWaitSeconds` | `30` | How long a call waits when it sets no `waitSeconds` |
+| `MaxWaitSeconds` | `55` | The longest wait a call may ask for. Keep it below the idle timeout of any proxy or ingress in front of the API |
+| `DefaultMaxChars` | `20000` | The Markdown slice returned when a call sets no `maxChars` (about 5,000 tokens) |
+
+A waiting call polls the database (after 250 ms, 500 ms, then every second). Shutdown ends every wait at once with a not-ready
+result, and the crawl carries on in the worker, so the API needs no grace period longer than usual.
 
 ## JavaScript rendering
 

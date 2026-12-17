@@ -19,28 +19,28 @@ public class CrawlJobCapTests
     public async Task ACrawlBeyondTheClientCapIsRefusedAndAReplayIsStillAnswered()
     {
         var service = Service();
-        var conversation = Guid.NewGuid();
-        var first = await service.CreateAndStart(TestJobs.Custom("agent-a", ["https://a.example/one"], 2, 100, false), CrawlKey.For(conversation, "https://a.example/one"), default);
+        var first = await service.CreateAndStart(new PageCrawlRequest(TestJobs.Custom("agent-a", ["https://a.example/one"], 2, 100, false), PageKey.For("https://a.example/one", false)), default);
 
-        var second = await service.CreateAndStart(TestJobs.Custom("agent-a", ["https://a.example/two"], 2, 100, false), CrawlKey.For(conversation, "https://a.example/two"), default);
-        var replay = await service.CreateAndStart(TestJobs.Custom("agent-a", ["https://a.example/one"], 2, 100, false), CrawlKey.For(conversation, "https://a.example/one"), default);
-        var other = await service.CreateAndStart(TestJobs.Custom("agent-b", ["https://a.example/two"], 2, 100, false), CrawlKey.For(conversation, "https://a.example/two"), default);
+        var second = await service.CreateAndStart(new PageCrawlRequest(TestJobs.Custom("agent-a", ["https://a.example/two"], 2, 100, false), PageKey.For("https://a.example/two", false)), default);
+        var replay = await service.CreateAndStart(new PageCrawlRequest(TestJobs.Custom("agent-a", ["https://a.example/one"], 2, 100, false), PageKey.For("https://a.example/one", false)), default);
+        var other = await service.CreateAndStart(new PageCrawlRequest(TestJobs.Custom("agent-b", ["https://a.example/three"], 2, 100, false), PageKey.For("https://a.example/three", false)), default);
 
         second.Errors.Should().ContainSingle(error => error is TooManyRequestsError);
-        replay.Value.Token.Should().Be(first.Value.Token);
+        replay.Value.Job.Token.Should().Be(first.Value.Job.Token);
         other.IsSuccess.Should().BeTrue();
     }
 
     [Fact]
     public async Task ARefusedStartStillReturnsACrawlThatAConcurrentRequestJustStarted()
     {
-        var key = CrawlKey.For(Guid.NewGuid(), "https://a.example/one");
-        var winner = CrawlJob.Create(TestJobs.Custom("agent-a", ["https://a.example/one"], 2, 100, false), TestData.Now).Value;
-        var gate = new RacingGate(() => _jobs.Keyed[key.Hash] = winner);
+        var key = PageKey.For("https://a.example/one", false);
+        var winner = CrawlJob.Create(TestJobs.Custom("agent-b", ["https://a.example/one"], 2, 100, false), TestData.Now).Value;
+        winner.Start(TestData.Now);
+        var gate = new RacingGate(() => _jobs.Keyed.Add(new KeyValuePair<string, CrawlJob>(key.Hash, winner)));
 
-        var result = await Service().CreateAndStart(TestJobs.Custom("agent-a", ["https://a.example/one"], 2, 100, false), key, gate, default);
+        var result = await Service().CreateAndStart(new PageCrawlRequest(TestJobs.Custom("agent-a", ["https://a.example/one"], 2, 100, false), key), gate, default);
 
-        result.Value.Token.Should().Be(winner.Token);
+        (result.Value.Job.Token, result.Value.Cached).Should().Be((winner.Token, true));
     }
 
     private sealed class RacingGate(Action race) : Ostra.Crawler.Core.Ports.ICrawlStartGate

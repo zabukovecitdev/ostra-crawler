@@ -9,3 +9,6 @@ dotnet_diagnostic.S138.severity = error
 dotnet_diagnostic.S107.severity = error
 dotnet_diagnostic.S134.severity = error
 dotnet_diagnostic.S104.severity = error
+
+[src/Ostra.Crawler.Api/Mcp/FetchTools.cs]
+dotnet_diagnostic.S107.severity = none

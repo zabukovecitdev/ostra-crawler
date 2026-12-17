@@ -14,8 +14,6 @@ namespace Ostra.Crawler.Tests.Api;
 
 public class CrawlStartTests
 {
-    private static readonly Guid Conversation = Guid.Parse("11111111-1111-1111-1111-111111111111");
-
     private readonly FakeCrawlJobRepository _jobs = new();
     private readonly FakeUrlFrontier _frontier = new();
     private readonly CrawlStarter _starter;
@@ -31,7 +29,7 @@ public class CrawlStartTests
         CrawlHandlers.Start(request, new ClaimsPrincipal(), _starter, CancellationToken.None);
 
     private static CreateCrawlRequest Request(string url = "https://a.example/") =>
-        new() { ConversationId = Conversation, Url = url };
+        new() { Url = url };
 
     private static ValidationProblem Problem(IResult result) => result.Should().BeOfType<ValidationProblem>().Subject;
 

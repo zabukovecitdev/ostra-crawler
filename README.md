@@ -40,16 +40,17 @@ The API is on port 5080. The API keys, rate limits, JavaScript
 rendering and the tests are described in [docs/operations.md](docs/operations.md). To search the crawled pages from an AI
 assistant, see the [MCP server](src/Ostra.Crawler.Mcp/README.md).
 
-Start a crawl with the API (or the MCP tools at `/mcp`), then poll its token:
+From an AI agent, call the MCP tool `fetch_page` at `/mcp` with a `url`: it fetches the page (or reuses a recent copy), waits up to
+30 seconds and returns the cleaned Markdown in one call. Over REST, start a crawl, then poll its token:
 
 ```bash
 curl -H "X-Api-Key: $DASHBOARD_API_KEY" -H 'Content-Type: application/json' \
-  -d '{"conversationId":"'"$(uuidgen)"'","url":"https://example.com/"}' http://localhost:5080/api/v1/crawls
+  -d '{"url":"https://example.com/"}' http://localhost:5080/api/v1/crawls
 curl -H "X-Api-Key: $DASHBOARD_API_KEY" http://localhost:5080/api/v1/crawls/{token}
 curl -H "X-Api-Key: $DASHBOARD_API_KEY" http://localhost:5080/api/v1/crawls/{token}/content
 ```
 
-`renderJs` renders the page with Chrome. `conversationId` is a UUID your client makes once per conversation; repeating a request with it returns the same crawl. The cleaned Markdown is at
+`renderJs` renders the page with Chrome. A page is fetched at most once per freshness window (`maxAgeSeconds`, one hour by default), whoever asks; a repeat returns the same crawl with `cached: true`. The cleaned Markdown is at
 `/api/v1/crawls/{token}/content`. See [docs/api-contract.md](docs/api-contract.md).
 
 ## Interesting parts

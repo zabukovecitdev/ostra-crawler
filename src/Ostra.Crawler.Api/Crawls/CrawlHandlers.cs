@@ -23,10 +23,10 @@ public static class CrawlHandlers
             return CrawlStarter.IsInvalidRequest(created) ? Invalid(created.Errors) : created.ToHttpResult();
         }
 
-        var job = created.Value;
+        var (job, cached) = created.Value;
         var statusUrl = CrawlRoutes.Status(job.Token);
         var word = CrawlStatusService.Describe(job, null).Word;
-        return TypedResults.Accepted(statusUrl, new CrawlStartedDto(job.Token, job.Id, word, statusUrl));
+        return TypedResults.Accepted(statusUrl, new CrawlStartedDto(job.Token, job.Id, word, statusUrl, cached));
     }
 
     public static async Task<IResult> Status(Guid token, HttpResponse response, CrawlProgressReader progress, CancellationToken ct)
@@ -52,7 +52,7 @@ public static class CrawlHandlers
         return page.ToHttpResult();
     }
 
-    public static async Task<IResult> Cancel(Guid token, CrawlJobService service, ICrawlJobRepository jobs, CancellationToken ct)
+    public static async Task<IResult> Cancel(Guid token, ClaimsPrincipal user, CrawlJobService service, ICrawlJobRepository jobs, CancellationToken ct)
     {
         var job = await jobs.FindByToken(token, ct);
         if (job.IsFailed)
@@ -60,7 +60,7 @@ public static class CrawlHandlers
             return job.ToHttpResult();
         }
 
-        var cancelled = await service.Cancel(job.Value.Id, ct);
+        var cancelled = await service.CancelAsOwner(job.Value, user.FindFirst(ClaimTypes.NameIdentifier)?.Value, ct);
         return cancelled.IsSuccess ? TypedResults.NoContent() : cancelled.ToHttpResult();
     }
 
