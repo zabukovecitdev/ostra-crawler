@@ -23,7 +23,9 @@ public class PostgresPageKeyTests(PostgresFixture postgres) : IAsyncLifetime
         CrawlJob.Create(TestJobs.Custom(owner, [url], 0, 1, false), TestData.Now).Value;
 
     private Task<FluentResults.Result<CrawlJob>> Reusable(PageKey key, DateTimeOffset? freshSince = null, DateTimeOffset? failureSince = null) =>
-        Repository().FindReusable(key, freshSince ?? LongAgo, failureSince ?? LongAgo, default);
+        Repository().FindReusable(key, new ReuseWindow(freshSince ?? LongAgo, failureSince ?? LongAgo, LongAgo), default);
+
+    private static KeyedInsertRules Cap(int max) => new(max, LongAgo);
 
     private Task<int> SetStatus(int id, string status, DateTimeOffset? completedAt = null) =>
         PostgresTestData.Scalar<int>(
@@ -57,7 +59,7 @@ public class PostgresPageKeyTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var key = PageKey.For("https://a.example/", false);
 
-        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Repository().InsertKeyed(NewJob(), key, 5, default)));
+        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Repository().InsertKeyed(NewJob(), key, Cap(5), default)));
 
         results.Count(result => result.IsSuccess).Should().Be(1);
         results.Where(result => result.IsFailed).Should().AllSatisfy(result => result.Errors.Should().ContainSingle(error => error is DuplicateCrawlKeyError));
@@ -68,7 +70,7 @@ public class PostgresPageKeyTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task ParallelStartsNeverExceedTheOwnersActiveCap()
     {
         var results = await Task.WhenAll(Enumerable.Range(0, 12).Select(i =>
-            Repository().InsertKeyed(NewJob($"https://a.example/{i}", "agent-a"), PageKey.For($"https://a.example/{i}", false), 3, default)));
+            Repository().InsertKeyed(NewJob($"https://a.example/{i}", "agent-a"), PageKey.For($"https://a.example/{i}", false), Cap(3), default)));
 
         results.Count(result => result.IsSuccess).Should().Be(3);
         results.Where(result => result.IsFailed).Should().AllSatisfy(result => result.Errors.Should().ContainSingle(error => error is TooManyRequestsError));
@@ -77,11 +79,11 @@ public class PostgresPageKeyTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task AFinishedCrawlFreesItsSlotAndAnotherOwnerHasItsOwn()
     {
-        var first = (await Repository().InsertKeyed(NewJob("https://a.example/1", "agent-a"), PageKey.For("https://a.example/1", false), 1, default)).Value;
-        var refused = await Repository().InsertKeyed(NewJob("https://a.example/2", "agent-a"), PageKey.For("https://a.example/2", false), 1, default);
-        var other = await Repository().InsertKeyed(NewJob("https://a.example/2", "agent-b"), PageKey.For("https://a.example/2", false), 1, default);
+        var first = (await Repository().InsertKeyed(NewJob("https://a.example/1", "agent-a"), PageKey.For("https://a.example/1", false), Cap(1), default)).Value;
+        var refused = await Repository().InsertKeyed(NewJob("https://a.example/2", "agent-a"), PageKey.For("https://a.example/2", false), Cap(1), default);
+        var other = await Repository().InsertKeyed(NewJob("https://a.example/2", "agent-b"), PageKey.For("https://a.example/2", false), Cap(1), default);
         await SetStatus(first, "Completed");
-        var afterFinish = await Repository().InsertKeyed(NewJob("https://a.example/3", "agent-a"), PageKey.For("https://a.example/3", false), 1, default);
+        var afterFinish = await Repository().InsertKeyed(NewJob("https://a.example/3", "agent-a"), PageKey.For("https://a.example/3", false), Cap(1), default);
 
         (refused.IsFailed, other.IsSuccess, afterFinish.IsSuccess).Should().Be((true, true, true));
     }
@@ -90,28 +92,28 @@ public class PostgresPageKeyTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task ACancelledJobIsNotReusedAndFreesTheKey()
     {
         var key = PageKey.For("https://a.example/", false);
-        var id = (await Repository().InsertKeyed(NewJob(), key, 5, default)).Value;
+        var id = (await Repository().InsertKeyed(NewJob(), key, Cap(5), default)).Value;
         await SetStatus(id, "Cancelled");
 
         (await Reusable(key)).IsFailed.Should().BeTrue();
-        (await Repository().InsertKeyed(NewJob(), key, 5, default)).IsSuccess.Should().BeTrue();
+        (await Repository().InsertKeyed(NewJob(), key, Cap(5), default)).IsSuccess.Should().BeTrue();
     }
 
     [Fact]
     public async Task ACompletedCrawlNoLongerBlocksANewOne()
     {
         var key = PageKey.For("https://a.example/", false);
-        var id = (await Repository().InsertKeyed(NewJob(), key, 5, default)).Value;
+        var id = (await Repository().InsertKeyed(NewJob(), key, Cap(5), default)).Value;
         await SetStatus(id, "Completed");
 
-        (await Repository().InsertKeyed(NewJob(), key, 5, default)).IsSuccess.Should().BeTrue();
+        (await Repository().InsertKeyed(NewJob(), key, Cap(5), default)).IsSuccess.Should().BeTrue();
     }
 
     [Fact]
     public async Task AStoredPageIsReusedOnlyWhileItsFetchIsFresh()
     {
         var key = PageKey.For("https://a.example/", false);
-        var id = (await Repository().InsertKeyed(NewJob(), key, 5, default)).Value;
+        var id = (await Repository().InsertKeyed(NewJob(), key, Cap(5), default)).Value;
         await StorePage(await SeedUrl(id), TestData.Now.AddMinutes(-30));
         await SetStatus(id, "Completed", TestData.Now.AddMinutes(-29));
 
@@ -127,8 +129,8 @@ public class PostgresPageKeyTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var hardKey = PageKey.For("https://a.example/missing", false);
         var transientKey = PageKey.For("https://a.example/slow", false);
-        var hard = (await Repository().InsertKeyed(NewJob("https://a.example/missing"), hardKey, 5, default)).Value;
-        var transient = (await Repository().InsertKeyed(NewJob("https://a.example/slow"), transientKey, 5, default)).Value;
+        var hard = (await Repository().InsertKeyed(NewJob("https://a.example/missing"), hardKey, Cap(5), default)).Value;
+        var transient = (await Repository().InsertKeyed(NewJob("https://a.example/slow"), transientKey, Cap(5), default)).Value;
         await SeedUrl(hard, "http-404");
         await SeedUrl(transient, "max-failures");
         await SetStatus(hard, "Completed", TestData.Now.AddMinutes(-2));
@@ -140,13 +142,41 @@ public class PostgresPageKeyTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AFreshPageIsPreferredToANewerHardFailure()
+    {
+        var key = PageKey.For("https://a.example/", false);
+        var page = (await Repository().InsertKeyed(NewJob(), key, Cap(5), default)).Value;
+        await StorePage(await SeedUrl(page), TestData.Now.AddMinutes(-10));
+        await SetStatus(page, "Completed", TestData.Now.AddMinutes(-10));
+        var failed = (await Repository().InsertKeyed(NewJob(), key, Cap(5), default)).Value;
+        await SeedUrl(failed, "http-404");
+        await SetStatus(failed, "Completed", TestData.Now.AddMinutes(-1));
+
+        (await Reusable(key)).Value.Id.Should().Be(page);
+    }
+
+    [Fact]
+    public async Task AStalePendingCrawlIsNotReusedAndTheNextInsertCancelsIt()
+    {
+        var key = PageKey.For("https://a.example/", false);
+        var stale = (await Repository().InsertKeyed(NewJob(), key, Cap(5), default)).Value;
+
+        var reused = await Repository().FindReusable(key, new ReuseWindow(LongAgo, LongAgo, TestData.Now.AddSeconds(1)), default);
+        var next = await Repository().InsertKeyed(NewJob(), key, new KeyedInsertRules(5, TestData.Now.AddSeconds(1)), default);
+
+        reused.IsFailed.Should().BeTrue();
+        next.IsSuccess.Should().BeTrue();
+        (await Repository().Find(stale, default)).Value.Status.Should().Be(CrawlJobStatus.Cancelled);
+    }
+
+    [Fact]
     public async Task ACrawlInFlightIsPreferredOverAFinishedOne()
     {
         var key = PageKey.For("https://a.example/", false);
-        var done = (await Repository().InsertKeyed(NewJob(), key, 5, default)).Value;
+        var done = (await Repository().InsertKeyed(NewJob(), key, Cap(5), default)).Value;
         await StorePage(await SeedUrl(done), TestData.Now);
         await SetStatus(done, "Completed");
-        var running = (await Repository().InsertKeyed(NewJob(), key, 5, default)).Value;
+        var running = (await Repository().InsertKeyed(NewJob(), key, Cap(5), default)).Value;
 
         (await Reusable(key)).Value.Id.Should().Be(running);
     }

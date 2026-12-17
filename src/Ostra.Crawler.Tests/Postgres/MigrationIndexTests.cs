@@ -40,7 +40,7 @@ public class MigrationIndexTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task CrawlsAreKeyedByPageWhileInFlightAndNoLongerByConversation()
+    public async Task CrawlsAreKeyedByPageWhileInFlightAndTheConversationIndexStaysForOldReplicas()
     {
         var indexes = await PostgresTestData.Rows<string>(
             postgres.DataSource,
@@ -49,7 +49,7 @@ public class MigrationIndexTests(PostgresFixture postgres)
             postgres.DataSource,
             "SELECT indexdef FROM pg_indexes WHERE indexname = 'UX_CrawlJobs_PageKey_InFlight'");
 
-        indexes.Should().Contain("IX_CrawlJobs_PageKey_CompletedAt").And.NotContain("UX_CrawlJobs_IdempotencyKey_Active");
+        indexes.Should().Contain("IX_CrawlJobs_PageKey_CompletedAt").And.Contain("UX_CrawlJobs_IdempotencyKey_Active");
         inFlight.Should().Contain("UNIQUE").And.Contain("'Pending'").And.Contain("'Paused'").And.NotContain("'Completed'");
     }
 }

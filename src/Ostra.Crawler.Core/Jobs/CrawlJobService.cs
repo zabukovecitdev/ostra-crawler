@@ -25,7 +25,7 @@ public sealed class CrawlJobService(
             return inserted.ToResult<CrawlJob>();
         }
 
-        var started = await StartOrCancel(inserted.Value.Id, ct);
+        var started = await StartOrCancel(inserted.Value.Id, null, ct);
         return started.IsFailed ? started.ToResult<CrawlJob>() : Result.Ok(await Saved(inserted.Value, ct));
     }
 
@@ -46,30 +46,36 @@ public sealed class CrawlJobService(
             return Result.Ok(new StartedCrawl(reusable.Value, Cached: true));
         }
 
-        var admitted = gate.TryAdmit(request.Job.OwnerUserId);
-        return admitted.IsFailed ? admitted.ToResult<StartedCrawl>() : await InsertAndStart(request, built.Value, ct);
-    }
-
-    private async Task<Result<StartedCrawl>> InsertAndStart(PageCrawlRequest request, CrawlJob job, CancellationToken ct)
-    {
-        var id = await jobs.InsertKeyed(job, request.Key, limits.MaxActiveCrawlsPerClient, ct);
-        if (id.IsFailed)
+        var inserted = await AdmitAndInsert(request, built.Value, gate, ct);
+        if (inserted.IsFailed)
         {
-            var winner = id.HasError<DuplicateCrawlKeyError>() ? await FindReusable(request, ct) : id.ToResult<CrawlJob>();
-            return winner.IsSuccess ? Result.Ok(new StartedCrawl(winner.Value, Cached: true)) : id.ToResult<StartedCrawl>();
+            var winner = await FindReusable(request, ct);
+            return winner.IsSuccess ? Result.Ok(new StartedCrawl(winner.Value, Cached: true)) : inserted.ToResult<StartedCrawl>();
         }
 
-        await events.Publish(id.Value, CrawlEventTypes.JobCreated, new { seedCount = job.SeedUrls.Count }, ct);
-        var started = await StartOrCancel(id.Value, ct);
+        var started = await StartOrCancel(inserted.Value, built.Value.SeedUrls.Count, ct);
         return started.IsFailed
             ? started.ToResult<StartedCrawl>()
-            : Result.Ok(new StartedCrawl(await Saved(new Inserted(id.Value, job), ct), Cached: false));
+            : Result.Ok(new StartedCrawl(await Saved(new Inserted(inserted.Value, built.Value), ct), Cached: false));
+    }
+
+    private async Task<Result<int>> AdmitAndInsert(PageCrawlRequest request, CrawlJob job, ICrawlStartGate gate, CancellationToken ct)
+    {
+        var admitted = gate.TryAdmit(job.OwnerUserId);
+        if (admitted.IsFailed)
+        {
+            return admitted.ToResult<int>();
+        }
+
+        var stalePendingBefore = timeProvider.GetUtcNow() - limits.StalePending;
+        return await jobs.InsertKeyed(job, request.Key, new KeyedInsertRules(limits.MaxActiveCrawlsPerClient, stalePendingBefore), ct);
     }
 
     private Task<Result<CrawlJob>> FindReusable(PageCrawlRequest request, CancellationToken ct)
     {
         var now = timeProvider.GetUtcNow();
-        return jobs.FindReusable(request.Key, now - limits.FreshnessFor(request.MaxAgeSeconds), now - limits.FailureFreshness, ct);
+        var window = new ReuseWindow(now - limits.FreshnessFor(request.MaxAgeSeconds), now - limits.FailureFreshness, now - limits.StalePending);
+        return jobs.FindReusable(request.Key, window, ct);
     }
 
     public async Task<Result> CancelAsOwner(CrawlJob job, string? caller, CancellationToken ct)
@@ -82,11 +88,16 @@ public sealed class CrawlJobService(
         return await Cancel(job.Id, ct);
     }
 
-    private async Task<Result> StartOrCancel(int id, CancellationToken ct)
+    private async Task<Result> StartOrCancel(int id, int? createdSeedCount, CancellationToken ct)
     {
         var started = Result.Fail("The crawl could not be started.");
         try
         {
+            if (createdSeedCount is { } seedCount)
+            {
+                await events.Publish(id, CrawlEventTypes.JobCreated, new { seedCount }, ct);
+            }
+
             started = await Start(id, ct);
         }
         finally
