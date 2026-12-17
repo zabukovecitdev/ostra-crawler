@@ -11,13 +11,14 @@ public sealed class PostgresPageReader(NpgsqlDataSource dataSource) : IPageReade
     public async Task<IReadOnlyList<StoredPage>> ListStoredPages(int crawlJobId, int afterPageId, int limit, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        var rows = await connection.QueryAsync<(int PageId, string ObjectName, string Url, string? Policy, string? ContentType, bool CutAtCrawl, DateTime FetchedAt)>(
+        var rows = await connection.QueryAsync<(int PageId, string ObjectName, string Url, string? Policy, string? ContentType, bool CutAtCrawl, DateTime FetchedAt, bool Parsed)>(
             new CommandDefinition(PageSql.StoredPages, new { JobId = crawlJobId, After = afterPageId, Limit = limit }, cancellationToken: ct));
         return rows
             .Select(row => new StoredPage(
                 row.PageId,
                 new StoredCopy(row.ObjectName, new Uri(row.Url, UriKind.Absolute), PolicyOf(row.Policy), row.ContentType, row.CutAtCrawl),
-                new DateTimeOffset(DateTime.SpecifyKind(row.FetchedAt, DateTimeKind.Utc))))
+                new DateTimeOffset(DateTime.SpecifyKind(row.FetchedAt, DateTimeKind.Utc)),
+                row.Parsed))
             .ToList();
     }
 
