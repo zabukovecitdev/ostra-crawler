@@ -81,6 +81,22 @@ public class CrawlContentServiceTests
     }
 
     [Fact]
+    public async Task TheCursorStopsBeforeAPageThatIsNotParsedSoItIsReturnedLater()
+    {
+        AddPage(1, "<p>a</p>");
+        AddPage(2, "<p>b</p>", parsed: false);
+        AddPage(3, "<p>c</p>");
+
+        var first = (await Service().Read(_token, 0, 10, default)).Value;
+        _reader.Stored[1] = _reader.Stored[1] with { Parsed = true };
+        var second = (await Service().Read(_token, first.NextCursor, 10, default)).Value;
+
+        (first.Items.Count, first.NextCursor, first.HasMore).Should().Be((1, 1, true));
+        first.Skipped.Should().ContainSingle().Which.PageId.Should().Be(2);
+        second.Items.Select(item => item.PageId).Should().Equal(2, 3);
+    }
+
+    [Fact]
     public async Task ThereIsNoMoreWhenExactlyTheLimitIsLeft()
     {
         AddPage(1, "<p>a</p>");

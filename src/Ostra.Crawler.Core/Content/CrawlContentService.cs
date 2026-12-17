@@ -24,7 +24,21 @@ public sealed class CrawlContentService(
         }
 
         var stored = await pages.ListStoredPages(job.Value.Id, afterPageId, limit + 1, ct);
-        var batch = stored.Take(limit).ToList();
+        var window = stored.Take(limit).ToList();
+        var batch = window.TakeWhile(page => page.Parsed).ToList();
+        var (items, skipped) = await RenderAll(batch, ct);
+        var waiting = window.Count > batch.Count ? window[batch.Count] : null;
+        if (waiting is not null)
+        {
+            skipped.Add(new SkippedPage(waiting.PageId, waiting.Copy.Url.AbsoluteUri, new NotParsedYetError().Message));
+        }
+
+        var next = batch.Count > 0 ? batch[^1].PageId : afterPageId;
+        return Result.Ok(new CrawlContentPage(items, skipped, next, waiting is not null || stored.Count > limit));
+    }
+
+    private async Task<(List<CrawledMarkdown> Items, List<SkippedPage> Skipped)> RenderAll(IReadOnlyList<StoredPage> batch, CancellationToken ct)
+    {
         var items = new List<CrawledMarkdown>();
         var skipped = new List<SkippedPage>();
         foreach (var page in batch)
@@ -40,17 +54,11 @@ public sealed class CrawlContentService(
             }
         }
 
-        var next = batch.Count > 0 ? batch[^1].PageId : afterPageId;
-        return Result.Ok(new CrawlContentPage(items, skipped, next, stored.Count > limit));
+        return (items, skipped);
     }
 
     private async Task<Result<CrawledMarkdown>> Render(StoredPage page, CancellationToken ct)
     {
-        if (!page.Parsed)
-        {
-            return Result.Fail<CrawledMarkdown>(new NotParsedYetError());
-        }
-
         if (!page.Copy.Policy.Archive)
         {
             return Result.Fail<CrawledMarkdown>(new ArchiveForbiddenError());
