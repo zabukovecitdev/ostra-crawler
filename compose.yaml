@@ -187,10 +187,12 @@ services:
       dockerfile: src/Ostra.Crawler.Api/Dockerfile
     ports:
       - "127.0.0.1:5080:8080"
-    # "mcp" lets other compose projects, such as ostra-agent, reach POST /mcp without a published port.
+    # "mcp" lets other compose projects, such as ostra-agent, reach http://ostra-crawler:8080/mcp without a
+    # published port. The alias keeps the name unique, since those projects may have their own "api".
     networks:
-      - default
-      - mcp
+      default: {}
+      mcp:
+        aliases: [ostra-crawler]
     environment:
       Database__ConnectionString: Host=postgres;Port=5432;Database=ostra_crawler;Username=ostra_crawler;Password=${POSTGRES_PASSWORD:-ostra_crawler}
       MinIO__Endpoint: rustfs
