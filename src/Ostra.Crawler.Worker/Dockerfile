@@ -24,4 +24,7 @@ RUN dotnet publish "./Ostra.Crawler.Worker.csproj" -c $BUILD_CONFIGURATION -o /a
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
+USER root
+RUN chmod -R a+rx /app/.playwright
+USER $APP_UID
 ENTRYPOINT ["dotnet", "Ostra.Crawler.Worker.dll"]
