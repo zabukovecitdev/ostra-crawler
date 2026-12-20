@@ -12,7 +12,7 @@ public sealed class PolitenessPolicy(TimeSpan maxAdaptiveDelay)
 
     public HostPacingUpdate? Next(ClaimedUrl url, FetchResponse response)
     {
-        if (response.IsBlocked)
+        if (response.IsBlocked || response.RendererUnavailable)
         {
             return null;
         }

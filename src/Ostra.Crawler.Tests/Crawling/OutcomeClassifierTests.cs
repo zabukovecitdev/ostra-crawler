@@ -28,6 +28,22 @@ public class OutcomeClassifierTests
     }
 
     [Fact]
+    public void ClassifyChromeUnavailableDefersWithoutUsingAnAttempt()
+    {
+        var response = FetchResponse.ChromeUnavailable(TimeSpan.FromSeconds(12));
+
+        OutcomeClassifier.Classify(response, 4).Should().Be(new Deferred(TimeSpan.FromSeconds(12)));
+    }
+
+    [Fact]
+    public void ClassifyChromeUnavailableWithoutAWaitUsesTheCooldown()
+    {
+        var response = FetchResponse.ChromeUnavailable(TimeSpan.Zero);
+
+        OutcomeClassifier.Classify(response, 0).Should().Be(new Deferred(ChromeCircuit.Cooldown));
+    }
+
+    [Fact]
     public void ClassifyRedirectWithoutLocationReturnsDisabledWithHttpStatus()
     {
         OutcomeClassifier.Classify(TestData.Response(301), 0).Should().Be(new Disabled("http-301"));

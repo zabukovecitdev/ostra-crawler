@@ -128,6 +128,21 @@ public class CrawlUrlHandlerTests
     }
 
     [Fact]
+    public async Task HandleChromeUnavailableWaitsWithoutUsingAnAttemptOrRecordingAFetch()
+    {
+        var handler = Handler(new FakeFetcher(response: FetchResponse.ChromeUnavailable(TimeSpan.FromSeconds(30))));
+
+        await handler.Handle(TestData.Url(failCount: 3, useJsRendering: true), default);
+
+        var completed = _frontier.Completed.Should().ContainSingle().Subject;
+        completed.Update.FailCount.Should().Be(3);
+        completed.Update.NextCrawlAt.Should().Be(TestData.Now.AddSeconds(30));
+        completed.Update.FailReason.Should().Be(Deferred.Reason);
+        completed.Update.Pacing.Should().BeNull();
+        completed.Fetch.Should().BeNull();
+    }
+
+    [Fact]
     public async Task HandleReportsTheDelayThatWasAppliedToTheHost()
     {
         var url = TestData.Url() with { CrawlDelayMs = 1000, AvgResponseMs = 4000, ConsecutiveFailures = 0 };

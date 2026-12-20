@@ -17,6 +17,8 @@ public sealed record FetchResponse
 
     public bool ConnectionFailed { get; init; }
 
+    public bool RendererUnavailable { get; init; }
+
     public ResponseHeaders ResponseHeaders { get; init; } = ResponseHeaders.None;
 
     public TimeSpan? RetryAfter { get; init; }
@@ -28,6 +30,15 @@ public sealed record FetchResponse
         StatusCode = 0,
         Error = Blocked.Reason,
         IsBlocked = true,
+        ResponseTimeMs = responseTimeMs
+    };
+
+    public static FetchResponse ChromeUnavailable(TimeSpan retryAfter, long responseTimeMs = 0) => new()
+    {
+        StatusCode = 0,
+        Error = Deferred.Reason,
+        RendererUnavailable = true,
+        RetryAfter = retryAfter,
         ResponseTimeMs = responseTimeMs
     };
 

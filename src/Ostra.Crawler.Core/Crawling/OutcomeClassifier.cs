@@ -10,8 +10,12 @@ public static class OutcomeClassifier
     public static CrawlOutcome Classify(FetchResponse response, int failCount) => response switch
     {
         { IsBlocked: true } => new Blocked(),
+        { RendererUnavailable: true } => new Deferred(WaitFor(response)),
         _ => ClassifyStatus(response, failCount)
     };
+
+    private static TimeSpan WaitFor(FetchResponse response) =>
+        response.RetryAfter is { } wait && wait > TimeSpan.Zero ? wait : ChromeCircuit.Cooldown;
 
     private static CrawlOutcome ClassifyStatus(FetchResponse response, int failCount) => response.StatusCode switch
     {

@@ -72,6 +72,8 @@ propagates. A value of 0 turns a limit off. When the connection could not be ope
 
 The browser: `ChromeRendering:DefaultTimeoutMs` (default 30000) limits the navigation and every page call, and
 `ChromeRendering:TotalTimeoutMs` (default 45000) caps the whole render. A Playwright timeout also gives status 0, `timeout`.
+Three connection failures in a row to the Chrome CDP endpoint open a circuit for 30 seconds. While it is open, pages that
+need JavaScript wait and do not use an attempt. After the cooldown one trial request runs. See [ADR 0027](adr/0027-chrome-circuit-breaker.md).
 
 Decisions: [ADR 0003](adr/0003-timeouts-and-deadlines.md).
 
@@ -92,7 +94,8 @@ the in-flight hold below):
   when it is above the cap.
 - **429 and 503:** with `Retry-After` (seconds or an HTTP date) the host waits at least that long, at most 1 hour, and the cap
   above does not apply. Without it the delay backs off from the base delay, 2^n, at most 10 minutes.
-- **No change:** a blocked address and a robots.txt disallow touch neither `AvgResponseMs` nor `ConsecutiveFailures`.
+- **No change:** a blocked address, a robots.txt disallow and an open Chrome circuit touch neither `AvgResponseMs` nor
+  `ConsecutiveFailures`.
 - **Visibility:** `Hosts.LastDelayMs` keeps the delay that was applied. The job progress reports `max(CrawlDelayMs, LastDelayMs)`
   as `crawlDelayMs`, and the `FetchCompleted` event reports it as `delayMs`. `delaySource` still says `robots.txt` or `default`:
   it names the source of the base delay.

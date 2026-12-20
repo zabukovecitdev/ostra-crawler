@@ -169,6 +169,12 @@ public class PolitenessPolicyTests
     }
 
     [Fact]
+    public void ChromeUnavailableChangesNothing()
+    {
+        Policy.Next(Host(failures: 2, avg: 300), FetchResponse.ChromeUnavailable(TimeSpan.FromSeconds(30))).Should().BeNull();
+    }
+
+    [Fact]
     public void ABlockedAddressChangesNothing()
     {
         Policy.Next(Host(failures: 2, avg: 300), FetchResponse.BlockedAddress(40)).Should().BeNull();

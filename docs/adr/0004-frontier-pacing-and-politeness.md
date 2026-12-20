@@ -47,6 +47,7 @@ delay between requests. The sections "The claim pattern" and "Politeness (adapti
 | every address of the host is denied | `Blocked` | Disabled, reason `blocked-address` |
 | 200 to 299 | `Succeeded` | Idle, due again after `RecrawlInterval` (1 day), failure count 0 |
 | 301, 302, 303, 307 or 308 with a `Location` | `Redirected` | Disabled, reason `redirect`; an http or https target is queued at the same depth |
+| Chrome circuit open (`RendererUnavailable`) | `Deferred` | Idle, failure count unchanged, due after the remaining cooldown; no fetch is stored |
 | 0 with `ConnectionFailed` (the connection could not be opened) | `RetryLater` | Idle, failure count + 1, due after `BackoffPolicy.DelayForConnection(failCount)`: 2 s, then 5 s, then 10 s, then `DelayFor(failCount)` |
 | 0 without `ConnectionFailed` (timeout or another network error), 429, 500 to 599 | `RetryLater` | Idle, failure count + 1, due after `BackoffPolicy.DelayFor(failCount)`: 1 minute x 2^n, at most 1 hour |
 | the same, when it is failure number `MaxFailures` (5) in a row | `Disabled("max-failures")` | Disabled, reason `max-failures` |
