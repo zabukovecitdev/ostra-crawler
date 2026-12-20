@@ -44,9 +44,9 @@ internal sealed partial class TextNormalizer
         return this;
     }
 
-    public TextNormalizer ApplyNfc()
+    public TextNormalizer ApplyNormalization(NormalizationForm form)
     {
-        _text = _text.Normalize(NormalizationForm.FormC);
+        _text = _text.Normalize(form);
         return this;
     }
 

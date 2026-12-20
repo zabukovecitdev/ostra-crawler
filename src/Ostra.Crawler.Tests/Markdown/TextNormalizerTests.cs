@@ -1,3 +1,4 @@
+using System.Text;
 using FluentAssertions;
 using Ostra.Crawler.Adapters.Markdown;
 
@@ -11,10 +12,11 @@ public class TextNormalizerTests
         .RemoveEmptyLinkImageOrBulletLines()
         .CollapseExtraBlankLines()
         .TrimAndEndWithSingleNewline()
-        .ApplyNfc()
+        .ApplyNormalization(NormalizationForm.FormC)
         .Build();
 
-    private static string ApplyNfc(string text) => TextNormalizer.Of(text).ApplyNfc().Build();
+    private static string ApplyNormalization(string text, NormalizationForm form) =>
+        TextNormalizer.Of(text).ApplyNormalization(form).Build();
 
     [Fact]
     public void ConvertsWindowsLineEndings() =>
@@ -48,23 +50,31 @@ public class TextNormalizerTests
         Normalize(markdown).Should().BeEmpty();
 
     [Fact]
-    public void KeepsAccentedLatinTextIncludingSlovenianLetters() =>
-        ApplyNfc("čšž ČŠŽ café").Should().Be("čšž ČŠŽ café");
+    public void NfcKeepsAccentedLatinTextIncludingSlovenianLetters() =>
+        ApplyNormalization("čšž ČŠŽ café", NormalizationForm.FormC).Should().Be("čšž ČŠŽ café");
 
     [Fact]
-    public void ComposesDecomposedAccentsIntoPrecomposedLetters() =>
-        ApplyNfc("cafe\u0301").Should().Be("café");
+    public void NfcComposesDecomposedAccentsIntoPrecomposedLetters() =>
+        ApplyNormalization("cafe\u0301", NormalizationForm.FormC).Should().Be("café");
 
     [Fact]
-    public void LeavesCompatibilityCharactersUnchanged() =>
-        ApplyNfc("ﬁle").Should().Be("ﬁle");
+    public void NfcLeavesCompatibilityCharactersUnchanged() =>
+        ApplyNormalization("ﬁle", NormalizationForm.FormC).Should().Be("ﬁle");
+
+    [Fact]
+    public void NfkcExpandsCompatibilityCharacters() =>
+        ApplyNormalization("ﬁle", NormalizationForm.FormKC).Should().Be("file");
+
+    [Fact]
+    public void NfdDecomposesPrecomposedAccents() =>
+        ApplyNormalization("café", NormalizationForm.FormD).Should().Be("cafe\u0301");
 
     [Fact]
     public void LeavesUnaccentedTextUnchanged() =>
-        ApplyNfc("plain ASCII text").Should().Be("plain ASCII text");
+        ApplyNormalization("plain ASCII text", NormalizationForm.FormC).Should().Be("plain ASCII text");
 
     [Fact]
-    public void KeepsMarkdownStructureAndAccentsIntact()
+    public void CrawlerChainUsesNfcAndKeepsMarkdownStructureAndAccents()
     {
         var markdown = "# Naslov čšž\n\n- café\n- ﬁle\n\n[povezava](https://example.com/path)\n";
 

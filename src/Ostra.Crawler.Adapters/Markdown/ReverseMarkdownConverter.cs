@@ -1,3 +1,4 @@
+using System.Text;
 using ReverseMarkdown;
 using Ostra.Crawler.Core.Ports;
 
@@ -28,7 +29,7 @@ public sealed class ReverseMarkdownConverter : IMarkdownConverter
             .RemoveEmptyLinkImageOrBulletLines()
             .CollapseExtraBlankLines()
             .TrimAndEndWithSingleNewline()
-            .ApplyNfc()
+            .ApplyNormalization(NormalizationForm.FormC)
             .Build();
     }
 }
