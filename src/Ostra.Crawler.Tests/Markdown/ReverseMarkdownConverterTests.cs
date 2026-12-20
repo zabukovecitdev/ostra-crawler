@@ -133,11 +133,11 @@ public class ReverseMarkdownConverterTests
     }
 
     [Fact]
-    public void TextIsNormalizedWithNfkcWhileAccentsAreKept()
+    public void TextIsNormalizedWithNfcWhileAccentsAreKept()
     {
         var markdown = Convert(Body("<h1>Naslov čšž</h1><p>café and ﬁle</p><ul><li>žoga</li></ul>"));
 
-        markdown.Should().Be("# Naslov čšž\n\ncafé and file\n\n- žoga\n");
+        markdown.Should().Be("# Naslov čšž\n\ncafé and ﬁle\n\n- žoga\n");
     }
 
     [Theory]

@@ -14,8 +14,8 @@ public class TextNormalizerTests
         TextNormalizer.Normalize("cafe\u0301").Should().Be("café");
 
     [Fact]
-    public void ExpandsCompatibilityCharacters() =>
-        TextNormalizer.Normalize("ﬁle").Should().Be("file");
+    public void LeavesCompatibilityCharactersUnchanged() =>
+        TextNormalizer.Normalize("ﬁle").Should().Be("ﬁle");
 
     [Fact]
     public void LeavesUnaccentedTextUnchanged() =>
@@ -27,6 +27,6 @@ public class TextNormalizerTests
         var markdown = "# Naslov čšž\n\n- café\n- ﬁle\n\n[povezava](https://example.com/path)\n";
 
         TextNormalizer.Normalize(markdown).Should().Be(
-            "# Naslov čšž\n\n- café\n- file\n\n[povezava](https://example.com/path)\n");
+            "# Naslov čšž\n\n- café\n- ﬁle\n\n[povezava](https://example.com/path)\n");
     }
 }
