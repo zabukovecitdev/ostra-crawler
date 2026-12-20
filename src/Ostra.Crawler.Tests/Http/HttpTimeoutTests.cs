@@ -63,6 +63,7 @@ public class HttpTimeoutTests
         var response = await Fetcher().Fetch(Url(server), default);
 
         (response.StatusCode, response.Error).Should().Be((0, "timeout"));
+        response.ConnectionFailed.Should().BeFalse();
         response.ResponseTimeMs.Should().BeInRange(900, 3000);
         clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(4));
     }
@@ -78,7 +79,23 @@ public class HttpTimeoutTests
         var response = await Fetcher(limits, Client(connect.ConnectAsync)).Fetch(TestData.Url("http://a.example/x"), default);
 
         (response.StatusCode, response.Error).Should().Be((0, "timeout"));
+        response.ConnectionFailed.Should().BeFalse();
         clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task ARefusedConnectionIsAConnectionFailureAndNotATimeout()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+
+        var response = await Fetcher().Fetch(TestData.Url($"http://127.0.0.1:{port}/page"), default);
+
+        response.StatusCode.Should().Be(0);
+        response.Error.Should().NotBe("timeout");
+        response.ConnectionFailed.Should().BeTrue();
     }
 
     [Fact]

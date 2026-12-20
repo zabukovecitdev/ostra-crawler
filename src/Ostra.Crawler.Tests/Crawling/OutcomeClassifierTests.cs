@@ -54,6 +54,78 @@ public class OutcomeClassifierTests
     }
 
     [Theory]
+    [InlineData(0, 2)]
+    [InlineData(1, 5)]
+    [InlineData(2, 10)]
+    public void ClassifyConnectionFailureUsesTheQuickRetrySchedule(int failCount, int expectedSeconds)
+    {
+        var response = ConnectionFailure();
+
+        OutcomeClassifier.Classify(response, failCount)
+            .Should().Be(new RetryLater("connection refused", TimeSpan.FromSeconds(expectedSeconds)));
+    }
+
+    [Fact]
+    public void ClassifyConnectionFailureAfterTheQuickRetriesReturnsToTheMinuteBackoff()
+    {
+        OutcomeClassifier.Classify(ConnectionFailure(), 3)
+            .Should().Be(new RetryLater("connection refused", TimeSpan.FromMinutes(8)));
+    }
+
+    [Fact]
+    public void ClassifyConnectionFailureAtTheAttemptLimitReturnsDisabledMaxFailures()
+    {
+        OutcomeClassifier.Classify(ConnectionFailure(), 4).Should().Be(new Disabled("max-failures"));
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 2)]
+    [InlineData(2, 4)]
+    [InlineData(3, 8)]
+    public void ClassifyTimeoutKeepsTheMinuteBackoff(int failCount, int expectedMinutes)
+    {
+        var response = new FetchResponse { StatusCode = 0, Error = "timeout" };
+
+        OutcomeClassifier.Classify(response, failCount)
+            .Should().Be(new RetryLater("timeout", TimeSpan.FromMinutes(expectedMinutes)));
+    }
+
+    [Fact]
+    public void ClassifyStatusZeroWithoutAConnectionFlagKeepsTheMinuteBackoff()
+    {
+        var response = new FetchResponse { StatusCode = 0, Error = "connection refused" };
+
+        OutcomeClassifier.Classify(response, 0).Should().Be(new RetryLater("connection refused", TimeSpan.FromMinutes(1)));
+    }
+
+    [Fact]
+    public void ClassifyTimeoutIgnoresAConnectionFailedFlag()
+    {
+        var response = new FetchResponse { StatusCode = 0, Error = "timeout", ConnectionFailed = true };
+
+        OutcomeClassifier.Classify(response, 0).Should().Be(new RetryLater("timeout", TimeSpan.FromMinutes(1)));
+    }
+
+    [Theory]
+    [InlineData(429)]
+    [InlineData(500)]
+    [InlineData(503)]
+    public void ClassifyRetryableHttpStatusIgnoresAConnectionFailedFlag(int status)
+    {
+        var response = TestData.Response(status) with { ConnectionFailed = true };
+
+        OutcomeClassifier.Classify(response, 0).Should().Be(new RetryLater($"http-{status}", TimeSpan.FromMinutes(1)));
+    }
+
+    private static FetchResponse ConnectionFailure() => new()
+    {
+        StatusCode = 0,
+        Error = "connection refused",
+        ConnectionFailed = true
+    };
+
+    [Theory]
     [InlineData(0)]
     [InlineData(429)]
     [InlineData(500)]

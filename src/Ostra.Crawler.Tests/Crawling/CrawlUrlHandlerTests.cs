@@ -105,6 +105,29 @@ public class CrawlUrlHandlerTests
     }
 
     [Fact]
+    public async Task HandleConnectionFailureSchedulesTheQuickRetryAndKeepsTheBaseHostDelay()
+    {
+        var failure = new FetchResponse
+        {
+            StatusCode = 0,
+            Error = "connection refused",
+            ConnectionFailed = true
+        };
+        var handler = Handler(new FakeFetcher(response: failure));
+
+        await handler.Handle(TestData.Url() with { ConsecutiveFailures = 4, AvgResponseMs = 1000 }, default);
+
+        var update = _frontier.Completed.Single().Update;
+        update.Should().Be(new UrlUpdate(
+            UrlStatus.Idle,
+            TestData.Now.AddSeconds(2),
+            1,
+            "connection refused",
+            null,
+            new HostPacingUpdate(TimeSpan.FromSeconds(1), 1000, 5)));
+    }
+
+    [Fact]
     public async Task HandleReportsTheDelayThatWasAppliedToTheHost()
     {
         var url = TestData.Url() with { CrawlDelayMs = 1000, AvgResponseMs = 4000, ConsecutiveFailures = 0 };

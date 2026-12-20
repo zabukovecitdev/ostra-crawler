@@ -37,17 +37,18 @@ public sealed partial class BrowserFetcher(
         catch (PlaywrightException ex)
         {
             LogRenderFailed(ex, url.Url);
-            return Failure(ex.Message, started);
+            return Failure(ex.Message, started, ConnectionFailure.CouldNotOpen(ex));
         }
     }
 
     private TimeSpan Total() =>
         options.Value.TotalTimeoutMs > 0 ? TimeSpan.FromMilliseconds(options.Value.TotalTimeoutMs) : Timeout.InfiniteTimeSpan;
 
-    private FetchResponse Failure(string error, long started) => new()
+    private FetchResponse Failure(string error, long started, bool connectionFailed = false) => new()
     {
         StatusCode = 0,
         Error = error,
+        ConnectionFailed = connectionFailed,
         ResponseTimeMs = (long)timeProvider.GetElapsedTime(started).TotalMilliseconds
     };
 

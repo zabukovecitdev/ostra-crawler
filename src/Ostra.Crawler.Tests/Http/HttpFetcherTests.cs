@@ -80,6 +80,18 @@ public class HttpFetcherTests
 
         response.StatusCode.Should().Be(0);
         response.Error.Should().Be("connection refused");
+        response.ConnectionFailed.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task FetchOfAConnectTimeoutIsATimeoutAndNotAConnectionFailure()
+    {
+        var response = await Fetcher(_ => throw new HttpRequestException(
+            "Connect timed out.", new TimeoutException("Connect timed out."))).Fetch(TestData.Url(), default);
+
+        response.StatusCode.Should().Be(0);
+        response.Error.Should().Be("timeout");
+        response.ConnectionFailed.Should().BeFalse();
     }
 
     [Fact]
@@ -89,6 +101,7 @@ public class HttpFetcherTests
 
         response.StatusCode.Should().Be(0);
         response.Error.Should().Be("timeout");
+        response.ConnectionFailed.Should().BeFalse();
     }
 
     [Fact]

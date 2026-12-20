@@ -60,7 +60,8 @@ Decisions: [ADR 0002](adr/0002-network-safety.md).
 request runs under a `RequestDeadline`: one total deadline for the whole request, the body read included, and a shorter
 first-byte deadline until the response headers arrive. A timeout gives status 0 with the error `timeout` (the robots and
 sitemap sources treat it like any network error). A cancellation by the worker's shutdown token is not a timeout and still
-propagates. A value of 0 turns a limit off.
+propagates. A value of 0 turns a limit off. When the connection could not be opened, status 0 also sets
+`FetchResponse.ConnectionFailed`, so the URL can retry on the short connection schedule. A timeout does not set that flag.
 
 | Setting (`Crawler:`) | Default | Covers |
 |---|---|---|
@@ -85,6 +86,8 @@ the in-flight hold below):
   (200 to 499, not 429). The delay is `max(base, 5 x AvgResponseMs)`.
 - **Failures:** a timeout, network error, 5xx or 429 raises `ConsecutiveFailures` and doubles the delay for each failure in a row
   (2^n, n at most 10). Any answer resets the count to 0. The average does not change on a failure.
+- **Connection could not be opened:** `ConsecutiveFailures` still rises, but the host delay stays the base delay so the short
+  URL retry is not held back. The robots.txt `Crawl-delay` remains the minimum.
 - **Cap:** the adaptive part is capped by `Crawler:MaxAdaptiveDelaySeconds` (default 60). The base delay stays the minimum, even
   when it is above the cap.
 - **429 and 503:** with `Retry-After` (seconds or an HTTP date) the host waits at least that long, at most 1 hour, and the cap
@@ -104,7 +107,9 @@ hold, but it never lowers a later wait that was booked on purpose. If a worker d
 recovers the URL. While a URL is in flight, the job progress reports `nextRequestAt` as null instead of the hold.
 
 The URL itself keeps its retry rules (`OutcomeClassifier`, `BackoffPolicy`); the host pacing only decides when the host is
-claimed again. `Crawler:MaxAdaptiveDelaySeconds` and `Crawler:InFlightMarginSeconds` are the settings of this section.
+claimed again. A connection that could not be opened retries after 2 s, 5 s and 10 s, then the minute backoff. Timeouts,
+429 and 5xx keep the minute backoff. The fifth failure disables the URL. `Crawler:MaxAdaptiveDelaySeconds` and
+`Crawler:InFlightMarginSeconds` are the settings of this section.
 
 Decisions: [ADR 0004](adr/0004-frontier-pacing-and-politeness.md).
 

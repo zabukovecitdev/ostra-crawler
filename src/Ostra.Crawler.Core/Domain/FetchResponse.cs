@@ -15,6 +15,8 @@ public sealed record FetchResponse
     public string? RedirectLocation { get; init; }
     public string? Error { get; init; }
 
+    public bool ConnectionFailed { get; init; }
+
     public ResponseHeaders ResponseHeaders { get; init; } = ResponseHeaders.None;
 
     public TimeSpan? RetryAfter { get; init; }
