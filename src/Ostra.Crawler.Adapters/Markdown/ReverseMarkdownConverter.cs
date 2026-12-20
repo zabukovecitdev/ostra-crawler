@@ -22,6 +22,6 @@ public sealed class ReverseMarkdownConverter : IMarkdownConverter
         }
 
         var markdown = new Converter(Settings).Convert(HtmlCleaner.Clean(html, pageUrl));
-        return MarkdownTidy.Normalize(markdown);
+        return TextNormalizer.Normalize(MarkdownTidy.Normalize(markdown));
     }
 }
