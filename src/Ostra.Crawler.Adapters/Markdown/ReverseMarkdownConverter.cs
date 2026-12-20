@@ -22,6 +22,13 @@ public sealed class ReverseMarkdownConverter : IMarkdownConverter
         }
 
         var markdown = new Converter(Settings).Convert(HtmlCleaner.Clean(html, pageUrl));
-        return TextNormalizer.Normalize(MarkdownTidy.Normalize(markdown));
+        return TextNormalizer.Of(markdown)
+            .ConvertWindowsLineEndings()
+            .TrimTrailingWhitespaceOnEachLine()
+            .RemoveEmptyLinkImageOrBulletLines()
+            .CollapseExtraBlankLines()
+            .TrimAndEndWithSingleNewline()
+            .ApplyNfc()
+            .Build();
     }
 }
