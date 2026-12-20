@@ -92,6 +92,14 @@ public class OutcomeClassifierTests
     }
 
     [Fact]
+    public void ClassifyStatusZeroWithoutAnErrorUsesTheNetworkErrorReason()
+    {
+        var response = new FetchResponse { StatusCode = 0 };
+
+        OutcomeClassifier.Classify(response, 0).Should().Be(new RetryLater("network-error", TimeSpan.FromMinutes(1)));
+    }
+
+    [Fact]
     public void ClassifyStatusZeroWithoutAConnectionFlagKeepsTheMinuteBackoff()
     {
         var response = new FetchResponse { StatusCode = 0, Error = "connection refused" };
