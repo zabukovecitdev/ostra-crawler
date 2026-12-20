@@ -6,12 +6,12 @@ namespace Ostra.Crawler.Tests.Markdown;
 public class TextNormalizerTests
 {
     [Fact]
-    public void RemovesAccentsFromLatinTextIncludingSlovenianLetters() =>
-        TextNormalizer.Normalize("čšž ČŠŽ café").Should().Be("csz CSZ cafe");
+    public void KeepsAccentedLatinTextIncludingSlovenianLetters() =>
+        TextNormalizer.Normalize("čšž ČŠŽ café").Should().Be("čšž ČŠŽ café");
 
     [Fact]
-    public void RemovesDecomposedCombiningMarks() =>
-        TextNormalizer.Normalize("cafe\u0301").Should().Be("cafe");
+    public void ComposesDecomposedAccentsIntoPrecomposedLetters() =>
+        TextNormalizer.Normalize("cafe\u0301").Should().Be("café");
 
     [Fact]
     public void ExpandsCompatibilityCharacters() =>
@@ -22,11 +22,11 @@ public class TextNormalizerTests
         TextNormalizer.Normalize("plain ASCII text").Should().Be("plain ASCII text");
 
     [Fact]
-    public void KeepsMarkdownStructureIntact()
+    public void KeepsMarkdownStructureAndAccentsIntact()
     {
         var markdown = "# Naslov čšž\n\n- café\n- ﬁle\n\n[povezava](https://example.com/path)\n";
 
         TextNormalizer.Normalize(markdown).Should().Be(
-            "# Naslov csz\n\n- cafe\n- file\n\n[povezava](https://example.com/path)\n");
+            "# Naslov čšž\n\n- café\n- file\n\n[povezava](https://example.com/path)\n");
     }
 }
