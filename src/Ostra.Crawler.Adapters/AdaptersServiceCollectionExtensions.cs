@@ -29,7 +29,7 @@ public static class AdaptersServiceCollectionExtensions
         .AddSingleton<IMarkdownConverter, ReverseMarkdownConverter>()
         .AddSingleton<IDocumentConverter, HtmlDocumentConverter>()
         .AddSingleton<IDocumentConverter, TextDocumentConverter>()
-        .AddSingleton<IContentCleaner, PassthroughContentCleaner>();
+        .AddSingleton<IContentCleaner, AgentGuardContentCleaner>();
 
     private static IServiceCollection AddPostgresAdapters(this IServiceCollection services) => services
         .AddSingleton<IUrlFrontier, PostgresUrlFrontier>()

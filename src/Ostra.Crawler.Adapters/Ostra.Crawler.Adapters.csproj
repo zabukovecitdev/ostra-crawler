@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="AgentGuard.Core" />
     <PackageReference Include="Dapper" />
     <PackageReference Include="HtmlAgilityPack" />
     <PackageReference Include="Markdig" />
