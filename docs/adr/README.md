@@ -31,6 +31,7 @@ Each record names the code it is about, so `grep` for a symbol finds its reasons
 | [0024](0024-minimal-api-crawl-endpoints.md) | The API is one minimal-API group |
 | [0025](0025-fetch-and-wait-tool.md) | fetch_page: one MCP call that fetches and waits |
 | [0026](0026-deduplicate-by-page.md) | Deduplicate crawls by page, not by a client-made key |
-| [0027](0027-chrome-circuit-breaker.md) | Chrome circuit breaker |
+| [0027](0027-agentguard-content-cleaning.md) | AgentGuard cleans crawled Markdown |
+| [0028](0028-chrome-circuit-breaker.md) | Chrome circuit breaker |
 
 New record: copy the shape of an existing one (Status, Context, Decision, Consequences) and add a row above.

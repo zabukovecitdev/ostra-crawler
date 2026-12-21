@@ -73,7 +73,7 @@ propagates. A value of 0 turns a limit off. When the connection could not be ope
 The browser: `ChromeRendering:DefaultTimeoutMs` (default 30000) limits the navigation and every page call, and
 `ChromeRendering:TotalTimeoutMs` (default 45000) caps the whole render. A Playwright timeout also gives status 0, `timeout`.
 Three connection failures in a row to the Chrome CDP endpoint open a circuit for 30 seconds. While it is open, pages that
-need JavaScript wait and do not use an attempt. After the cooldown one trial request runs. See [ADR 0027](adr/0027-chrome-circuit-breaker.md).
+need JavaScript wait and do not use an attempt. After the cooldown one trial request runs. See [ADR 0028](adr/0028-chrome-circuit-breaker.md).
 
 Decisions: [ADR 0003](adr/0003-timeouts-and-deadlines.md).
 

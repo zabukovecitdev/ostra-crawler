@@ -34,7 +34,7 @@ decides the extension. Objects stored before this rule keep their `.html`
 names, because readers find a body through `UrlFetches.ObjectName` and never by building a name.
 
 **Fetcher choice (`ChromeRenderingOptions.IsAvailable`).** The browser fetcher is in use only when it is enabled and has a
-CDP endpoint. Otherwise the HTTP fetcher is used. The Chrome circuit breaker of ADR 0027 applies only to that CDP
+CDP endpoint. Otherwise the HTTP fetcher is used. The Chrome circuit breaker of ADR 0028 applies only to that CDP
 connection.
 
 **One parser for every format (`HtmlAgilityPackParser`, `MarkdownPage`).**
