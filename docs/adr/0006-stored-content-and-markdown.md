@@ -45,9 +45,9 @@ CDP endpoint. Otherwise the HTTP fetcher is used.
   `description` or `summary`. Only top-level scalar front matter keys are read.
 - When a page has several `<base href>` elements, only the first counts, as in browsers.
 
-**HTML to Markdown (`ReverseMarkdownConverter`, `HtmlCleaner`, `MarkdownTidy`).**
+**HTML to Markdown (`ReverseMarkdownConverter`, `HtmlCleaner`, `TextNormalizer`).**
 - There are three steps: `HtmlCleaner` picks the main content, removes noise and makes URLs absolute. ReverseMarkdown converts.
-  `MarkdownTidy` normalises line endings, spaces, blank lines and empty links.
+  `TextNormalizer` normalises line endings, spaces, blank lines and empty links, then applies Unicode NFC.
 - ReverseMarkdown (MIT) is the one new dependency, because the conversion has the most edge cases (escaping, nested lists,
   tables, code). Cleaning needs no library: HtmlAgilityPack is already in `Adapters`, so the rules are ours and tested.
 - Readability (SmartReader) is not used. The simple root rule never drops a whole page, and a Readability step can be added

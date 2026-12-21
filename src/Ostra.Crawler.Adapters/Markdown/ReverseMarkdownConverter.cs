@@ -1,3 +1,4 @@
+using System.Text;
 using ReverseMarkdown;
 using Ostra.Crawler.Core.Ports;
 
@@ -22,6 +23,13 @@ public sealed class ReverseMarkdownConverter : IMarkdownConverter
         }
 
         var markdown = new Converter(Settings).Convert(HtmlCleaner.Clean(html, pageUrl));
-        return MarkdownTidy.Normalize(markdown);
+        return TextNormalizer.Of(markdown)
+            .ConvertWindowsLineEndings()
+            .TrimTrailingWhitespaceOnEachLine()
+            .RemoveEmptyLinkImageOrBulletLines()
+            .CollapseExtraBlankLines()
+            .TrimAndEndWithSingleNewline()
+            .ApplyNormalization(NormalizationForm.FormC)
+            .Build();
     }
 }
