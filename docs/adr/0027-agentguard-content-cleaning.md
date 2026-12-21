@@ -24,6 +24,11 @@ engines. `AgentGuard.Core` alone is enough for Unicode stripping and regex-based
   with `[FILTERED]` and keeps the rest of the page. Medium catches instruction overrides and jailbreaks without
   the High-tier false positives on ordinary wording such as "system prompt template". Secrets and PII filters stay
   off: this step only cleans injection and smuggled Unicode.
+- **Fail closed on incomplete scans.** Under Sanitize, AgentGuard still drops a chunk when the scan cannot finish
+  (`TriggeredFilter = scan-incomplete`): a regex match exceeds the 200 ms budget, or encoded-payload decoding hits
+  `MaxDecodedLength` (262,144 characters), which is well below `StoredContent.MaxBytes` (2 MiB). In that case
+  `ApprovedChunks` is empty. `Clean` must not return the raw input; it returns `Result.Ok("[FILTERED]")`, using the
+  same `SanitizationReplacement` constant as `RetrievalGuardrailOptions.SanitizationReplacement`.
 - `PassthroughContentCleaner` remains in the tree for tests and local overrides; production DI uses
   `AgentGuardContentCleaner`.
 
@@ -31,6 +36,8 @@ engines. `AgentGuard.Core` alone is enough for Unicode stripping and regex-based
 
 - Markdown served from the crawl pipeline is safer to feed to an LLM, at the cost of one offline regex pass per page.
 - A page that is only an injection may become `[FILTERED]` alone. Mixed pages keep non-matching paragraphs.
+- A page that exhausts the injection scan (large base64/hex runs or a regex timeout) is also replaced with
+  `[FILTERED]` rather than passed through unsanitized.
 - Central package pins for `Microsoft.Extensions.Logging.Abstractions` and
   `Microsoft.Extensions.DependencyInjection.Abstractions` move to 10.0.12 so they meet AgentGuard.Core's minimums under
   transitive pinning.

@@ -9,6 +9,8 @@ namespace Ostra.Crawler.Adapters.Markdown;
 
 public sealed class AgentGuardContentCleaner : IContentCleaner
 {
+    private const string SanitizationReplacement = "[FILTERED]";
+
     private readonly InputNormalizationRule normalization;
     private readonly RetrievalGuardrailRule retrieval;
 
@@ -35,7 +37,9 @@ public sealed class AgentGuardContentCleaner : IContentCleaner
             new RetrievedChunk { Content = text, Source = pageUrl.AbsoluteUri }
         ]);
 
-        return Result.Ok(evaluation.ApprovedChunks is [{ Content: var cleaned }, ..] ? cleaned : text);
+        return Result.Ok(evaluation.ApprovedChunks is [{ Content: var cleaned }, ..]
+            ? cleaned
+            : SanitizationReplacement);
     }
 
     private static InputNormalizationRule CreateNormalization() => new(new InputNormalizationOptions
@@ -55,6 +59,6 @@ public sealed class AgentGuardContentCleaner : IContentCleaner
         DetectSecrets = false,
         DetectPII = false,
         Action = RetrievalFilterAction.Sanitize,
-        SanitizationReplacement = "[FILTERED]"
+        SanitizationReplacement = SanitizationReplacement
     });
 }
