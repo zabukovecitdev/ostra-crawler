@@ -81,8 +81,14 @@ public class ServiceRegistrationTests
 
         await using var scope = provider.CreateAsyncScope();
 
-        scope.ServiceProvider.GetRequiredService<IMarkdownPipeline>().Should().BeOfType<MarkdownPipeline>();
-        provider.GetRequiredService<IContentCleaner>().Should().BeOfType<PassthroughContentCleaner>();
+        var pipeline = scope.ServiceProvider.GetRequiredService<IMarkdownPipeline>();
+        pipeline.Should().BeOfType<MarkdownPipeline>();
+        provider.GetRequiredService<IContentCleaner>().Should().BeOfType<AgentGuardContentCleaner>();
+
+        var cleaned = await provider.GetRequiredService<IContentCleaner>()
+            .Clean("Hello\u200B", new Uri("https://example.com/"), default);
+        cleaned.IsSuccess.Should().BeTrue();
+        cleaned.Value.Should().Be("Hello");
     }
 
     [Fact]
