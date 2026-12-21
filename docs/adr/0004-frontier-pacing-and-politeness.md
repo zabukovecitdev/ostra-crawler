@@ -47,7 +47,9 @@ delay between requests. The sections "The claim pattern" and "Politeness (adapti
 | every address of the host is denied | `Blocked` | Disabled, reason `blocked-address` |
 | 200 to 299 | `Succeeded` | Idle, due again after `RecrawlInterval` (1 day), failure count 0 |
 | 301, 302, 303, 307 or 308 with a `Location` | `Redirected` | Disabled, reason `redirect`; an http or https target is queued at the same depth |
-| 0 (network error or timeout), 429, 500 to 599 | `RetryLater` | Idle, failure count + 1, due after `BackoffPolicy.DelayFor(failCount)`: 1 minute x 2^n, at most 1 hour |
+| Chrome circuit open (`RendererUnavailable`) | `Deferred` | Idle, failure count unchanged, due after the remaining cooldown; no fetch is stored |
+| 0 with `ConnectionFailed` (the connection could not be opened) | `RetryLater` | Idle, failure count + 1, due after `BackoffPolicy.DelayForConnection(failCount)`: 2 s, then 5 s, then 10 s, then `DelayFor(failCount)` |
+| 0 without `ConnectionFailed` (timeout or another network error), 429, 500 to 599 | `RetryLater` | Idle, failure count + 1, due after `BackoffPolicy.DelayFor(failCount)`: 1 minute x 2^n, at most 1 hour |
 | the same, when it is failure number `MaxFailures` (5) in a row | `Disabled("max-failures")` | Disabled, reason `max-failures` |
 | any other status | `Disabled("http-<status>")` | Disabled, reason `http-<status>` |
 
@@ -57,6 +59,8 @@ delay between requests. The sections "The claim pattern" and "Politeness (adapti
 - A host that answered (status 200 to 499, except 429) updates the moving average of its response time (alpha 0.3) and
   resets the failure count. The delay is the larger of the base delay and 5 times the average.
 - A timeout, a network error, a 5xx and a 429 count as failures. Each consecutive failure doubles the delay (2^n, n at most 10).
+- A connection that could not be opened still raises `ConsecutiveFailures`, but the delay stays the base delay, so the short
+  URL retry is not held back. The robots.txt `Crawl-delay` (or the default) remains the minimum.
 - The adaptive part (slow host, failures) is capped by `Crawler:MaxAdaptiveDelaySeconds` (default 60). The robots.txt
   delay is always the minimum, and a Retry-After is not subject to this cap.
 - A 429 or 503 with Retry-After waits at least that long (at most 1 hour). Without Retry-After, the delay backs off from

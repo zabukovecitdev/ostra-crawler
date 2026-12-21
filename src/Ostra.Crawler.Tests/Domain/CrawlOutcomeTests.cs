@@ -36,6 +36,14 @@ public class CrawlOutcomeTests
     }
 
     [Fact]
+    public void DeferredKeepsFailCountAndSchedulesTheWait()
+    {
+        var update = new Deferred(TimeSpan.FromSeconds(30)).ToUpdate(Url(failCount: 2), Now);
+
+        update.Should().Be(new UrlUpdate(UrlStatus.Idle, Now.AddSeconds(30), 2, Deferred.Reason, null));
+    }
+
+    [Fact]
     public void DisabledKeepsFailCountAndStoresReason()
     {
         var update = new Disabled("robots").ToUpdate(Url(), Now);

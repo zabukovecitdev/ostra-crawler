@@ -16,4 +16,22 @@ public class BackoffPolicyTests
     {
         BackoffPolicy.DelayFor(failCount).Should().Be(TimeSpan.FromMinutes(expectedMinutes));
     }
+
+    [Theory]
+    [InlineData(0, 2)]
+    [InlineData(1, 5)]
+    [InlineData(2, 10)]
+    public void DelayForConnectionUsesTheQuickScheduleForTheFirstThreeFailures(int failCount, int expectedSeconds)
+    {
+        BackoffPolicy.DelayForConnection(failCount).Should().Be(TimeSpan.FromSeconds(expectedSeconds));
+    }
+
+    [Theory]
+    [InlineData(3, 8)]
+    [InlineData(4, 16)]
+    [InlineData(6, 60)]
+    public void DelayForConnectionReturnsToTheMinuteBackoffAfterTheQuickRetries(int failCount, int expectedMinutes)
+    {
+        BackoffPolicy.DelayForConnection(failCount).Should().Be(TimeSpan.FromMinutes(expectedMinutes));
+    }
 }

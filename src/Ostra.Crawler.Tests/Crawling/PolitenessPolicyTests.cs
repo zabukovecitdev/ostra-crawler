@@ -143,6 +143,38 @@ public class PolitenessPolicyTests
     }
 
     [Fact]
+    public void AConnectionFailureKeepsTheBaseDelaySoTheQuickRetryIsNotHeldBack()
+    {
+        var response = new FetchResponse { StatusCode = 0, Error = "connection refused", ConnectionFailed = true };
+
+        var update = Policy.Next(Host(avg: 1000, failures: 4), response);
+
+        update.Should().Be(new HostPacingUpdate(TimeSpan.FromSeconds(1), 1000, 5));
+    }
+
+    [Fact]
+    public void AConnectionFailureStillHonoursTheCrawlDelay()
+    {
+        var response = new FetchResponse { StatusCode = 0, Error = "connect EHOSTUNREACH", ConnectionFailed = true };
+
+        Seconds(Policy.Next(Host(baseMs: 10_000, failures: 3), response)).Should().Be(10);
+    }
+
+    [Fact]
+    public void ATimeoutStillDoublesTheHostDelay()
+    {
+        var response = new FetchResponse { StatusCode = 0, Error = "timeout", ResponseTimeMs = 20_000 };
+
+        Seconds(Policy.Next(Host(failures: 0), response)).Should().Be(2);
+    }
+
+    [Fact]
+    public void ChromeUnavailableChangesNothing()
+    {
+        Policy.Next(Host(failures: 2, avg: 300), FetchResponse.ChromeUnavailable(TimeSpan.FromSeconds(30))).Should().BeNull();
+    }
+
+    [Fact]
     public void ABlockedAddressChangesNothing()
     {
         Policy.Next(Host(failures: 2, avg: 300), FetchResponse.BlockedAddress(40)).Should().BeNull();
