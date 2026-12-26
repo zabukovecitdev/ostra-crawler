@@ -13,12 +13,24 @@ public sealed class FetchRecorder(
 {
     public async Task<RecordedFetch> Record(ClaimedUrl url, FetchResponse response, CrawlOutcome outcome, CancellationToken ct)
     {
+        if (outcome is Deferred)
+        {
+            return await RecordDeferred(url, outcome, ct);
+        }
+
         var objectName = await SaveContent(url, response, ct);
         var now = timeProvider.GetUtcNow();
         var pacing = politeness.Next(url, response);
         var update = outcome.ToUpdate(url, now) with { Pacing = pacing };
         await frontier.Complete(url, update, ToRecord(url, response, objectName, now), ct);
         return new RecordedFetch(objectName, pacing?.Delay ?? TimeSpan.FromMilliseconds(url.CrawlDelayMs));
+    }
+
+    private async Task<RecordedFetch> RecordDeferred(ClaimedUrl url, CrawlOutcome outcome, CancellationToken ct)
+    {
+        var now = timeProvider.GetUtcNow();
+        await frontier.Complete(url, outcome.ToUpdate(url, now), null, ct);
+        return new RecordedFetch(null, TimeSpan.FromMilliseconds(url.CrawlDelayMs));
     }
 
     public Task RecordDisallowed(ClaimedUrl url, CancellationToken ct)

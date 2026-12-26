@@ -22,6 +22,14 @@ section "Timeouts" of [architecture.md](../architecture.md#timeouts) lists the s
   `FetchResponse.StatusCode` 0 means a network error or a timeout, with the reason in `Error`. The fetchers do not throw
   for these. A cancellation by the caller (shutdown) is not a timeout and still throws. The browser fetcher also gives 0
   for a render error or a timeout (navigation, or the total cap).
+- **Connection failures (`ConnectionFailure`, `FetchResponse.ConnectionFailed`).** Status 0 covers both a timeout and a
+  connection that could not be opened. The fetchers set `ConnectionFailed` only when the connection could not be opened.
+  A timeout is never a connection failure: HTTP connect, first-byte and total deadlines; `TimeoutException` in the
+  exception chain; `SocketError.TimedOut`; Playwright `Timeout {n}ms exceeded`; `ETIMEDOUT` and Chrome
+  `ERR_CONNECTION_TIMED_OUT` / `ERR_TIMED_OUT`. A connection failure is an `HttpRequestError` of `ConnectionError` or
+  `NameResolutionError`, a connect `SocketException` (refused, unreachable, host not found), or a Playwright / Chrome
+  message such as `connect EHOSTUNREACH` or `net::ERR_CONNECTION_REFUSED`. HTTP connect timeouts wrap as
+  `HttpRequestError.ConnectionError` with an inner `TimeoutException`, so the timeout check runs first.
 - **Robots.txt (`HttpRobotsSource`).** The host key can include a non-default port, so the source tries https first and
   then http, each under its own deadline (`Crawler:RobotsTimeoutSeconds`). A found file gives its rules. A missing file (4xx,
   or a redirect that never ends) allows everything. A server error, a network error or a timeout blocks the host for a

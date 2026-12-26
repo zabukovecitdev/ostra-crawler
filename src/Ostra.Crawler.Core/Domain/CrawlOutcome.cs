@@ -22,6 +22,14 @@ public sealed record RetryLater(string Reason, TimeSpan Delay) : CrawlOutcome
         new(UrlStatus.Idle, now + Delay, url.FailCount + 1, Reason, null);
 }
 
+public sealed record Deferred(TimeSpan Delay) : CrawlOutcome
+{
+    public const string Reason = "chrome-unavailable";
+
+    public override UrlUpdate ToUpdate(ClaimedUrl url, DateTimeOffset now) =>
+        new(UrlStatus.Idle, now + Delay, url.FailCount, Reason, null);
+}
+
 public sealed record Disabled(string Reason) : CrawlOutcome
 {
     public override UrlUpdate ToUpdate(ClaimedUrl url, DateTimeOffset now) =>

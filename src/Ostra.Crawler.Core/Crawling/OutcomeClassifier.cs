@@ -10,8 +10,12 @@ public static class OutcomeClassifier
     public static CrawlOutcome Classify(FetchResponse response, int failCount) => response switch
     {
         { IsBlocked: true } => new Blocked(),
+        { RendererUnavailable: true } => new Deferred(WaitFor(response)),
         _ => ClassifyStatus(response, failCount)
     };
+
+    private static TimeSpan WaitFor(FetchResponse response) =>
+        response.RetryAfter is { } wait && wait > TimeSpan.Zero ? wait : ChromeCircuit.Cooldown;
 
     private static CrawlOutcome ClassifyStatus(FetchResponse response, int failCount) => response.StatusCode switch
     {
@@ -29,8 +33,17 @@ public static class OutcomeClassifier
         }
 
         var reason = response.StatusCode == 0 ? response.Error ?? "network-error" : $"http-{response.StatusCode}";
-        return new RetryLater(reason, BackoffPolicy.DelayFor(failCount));
+        return new RetryLater(reason, DelayFor(response, failCount));
     }
+
+    private static TimeSpan DelayFor(FetchResponse response, int failCount) =>
+        IsConnectionRetry(response) ? BackoffPolicy.DelayForConnection(failCount) : BackoffPolicy.DelayFor(failCount);
+
+    private static bool IsConnectionRetry(FetchResponse response) =>
+        response.StatusCode == 0 && response.ConnectionFailed && !IsTimeout(response.Error);
+
+    private static bool IsTimeout(string? error) =>
+        string.Equals(error, "timeout", StringComparison.OrdinalIgnoreCase);
 
     private static bool HasLocation(FetchResponse response) => !string.IsNullOrEmpty(response.RedirectLocation);
 }

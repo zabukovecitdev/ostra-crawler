@@ -12,7 +12,7 @@ public sealed class PolitenessPolicy(TimeSpan maxAdaptiveDelay)
 
     public HostPacingUpdate? Next(ClaimedUrl url, FetchResponse response)
     {
-        if (response.IsBlocked)
+        if (response.IsBlocked || response.RendererUnavailable)
         {
             return null;
         }
@@ -23,6 +23,9 @@ public sealed class PolitenessPolicy(TimeSpan maxAdaptiveDelay)
 
     private static bool IsHealthy(FetchResponse response) => response.StatusCode is >= 200 and < 500 and not 429;
 
+    private static bool ConnectionOpenFailed(FetchResponse response) =>
+        response.StatusCode == 0 && response.ConnectionFailed;
+
     private HostPacingUpdate Healthy(ClaimedUrl url, FetchResponse response, TimeSpan baseDelay)
     {
         var average = Average(url.AvgResponseMs, response.ResponseTimeMs);
@@ -32,7 +35,7 @@ public sealed class PolitenessPolicy(TimeSpan maxAdaptiveDelay)
     private HostPacingUpdate Failing(ClaimedUrl url, FetchResponse response, TimeSpan baseDelay)
     {
         var failures = url.ConsecutiveFailures + 1;
-        var delay = Adaptive(baseDelay, url.AvgResponseMs, failures);
+        var delay = ConnectionOpenFailed(response) ? baseDelay : Adaptive(baseDelay, url.AvgResponseMs, failures);
         if (response.StatusCode is 429 or 503)
         {
             delay = Max(delay, Throttled(baseDelay, failures, response.RetryAfter));

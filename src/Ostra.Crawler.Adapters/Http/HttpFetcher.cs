@@ -40,7 +40,7 @@ public sealed class HttpFetcher(
         }
         catch (IOException ex)
         {
-            return Failure(ex.Message, started);
+            return Failure(ex.Message, started, ConnectionFailure.CouldNotOpen(ex));
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -55,7 +55,12 @@ public sealed class HttpFetcher(
             return FetchResponse.BlockedAddress((long)timeProvider.GetElapsedTime(started).TotalMilliseconds);
         }
 
-        return Failure(RequestDeadline.IsConnectTimeout(ex) ? "timeout" : ex.Message, started);
+        if (RequestDeadline.IsConnectTimeout(ex) || ConnectionFailure.IsTimeout(ex))
+        {
+            return Failure("timeout", started);
+        }
+
+        return Failure(ex.Message, started, ConnectionFailure.CouldNotOpen(ex));
     }
 
     private async Task<FetchResponse> Send(ClaimedUrl url, long started, RequestDeadline deadline)
@@ -88,10 +93,11 @@ public sealed class HttpFetcher(
         return wait is { } value && value < TimeSpan.Zero ? TimeSpan.Zero : wait;
     }
 
-    private FetchResponse Failure(string error, long started) => new()
+    private FetchResponse Failure(string error, long started, bool connectionFailed = false) => new()
     {
         StatusCode = 0,
         Error = error,
+        ConnectionFailed = connectionFailed,
         ResponseTimeMs = (long)timeProvider.GetElapsedTime(started).TotalMilliseconds
     };
 }
