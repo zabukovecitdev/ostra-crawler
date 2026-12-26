@@ -132,6 +132,14 @@ public class ReverseMarkdownConverterTests
         markdown.Should().NotContain("\n\n\n").And.NotContain(" \n").And.EndWith("c\n").And.NotEndWith("\n\n");
     }
 
+    [Fact]
+    public void TextIsNormalizedWithNfcWhileAccentsAreKept()
+    {
+        var markdown = Convert(Body("<h1>Naslov čšž</h1><p>café and ﬁle</p><ul><li>žoga</li></ul>"));
+
+        markdown.Should().Be("# Naslov čšž\n\ncafé and ﬁle\n\n- žoga\n");
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
