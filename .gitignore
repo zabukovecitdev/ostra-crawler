@@ -29,3 +29,6 @@ dist/
 .env.*
 !.env.example
 StrykerOutput/
+
+# verify-ostra-crawler skill scratch (session + compose env; never commit)
+.cursor/skills/verify-ostra-crawler/.scratch/
